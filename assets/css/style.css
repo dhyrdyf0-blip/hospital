@@ -203,3 +203,29 @@ td .inline-form { padding: 3px 0; }
   table { min-width: 0; }
 }
 input[type='email'], input[type='number'], input[type='date'], input[type='time'] { direction: ltr; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Dedicated entry pages, reached by explicit actions from the lists. */
+.page-heading-copy { min-width: 0; flex: 1; }
+.page-action { margin-inline-start: auto; flex-shrink: 0; white-space: nowrap; }
+.page-action svg { width: 18px; height: 18px; }
+.form-page { max-width: 960px; margin-inline: auto; }
+.form-page .page-heading { flex-wrap: wrap; }
+.form-page .form-actions { justify-content: flex-start; }
+.record-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin: 0 0 24px; padding: 18px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.record-summary dt { font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+.record-summary dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.amount-due { color: var(--teal); }
+.row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.result-text { max-width: 35ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+.btn.danger { color: #fff; background: var(--danger); border-color: var(--danger); }
+.btn.danger:hover { background: #941c29; }
+@media (max-width: 800px) {
+  .page-heading { flex-wrap: wrap; }
+  .page-heading-copy { flex-basis: calc(100% - 60px); }
+  .page-action { width: 100%; margin-inline-start: 0; }
+  .form-actions .btn { flex: 1 1 140px; width: auto; }
+  .record-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 14px; }
+}
+@media (max-width: 480px) {
+  .form-actions .btn { flex-basis: 100%; width: 100%; }
+}

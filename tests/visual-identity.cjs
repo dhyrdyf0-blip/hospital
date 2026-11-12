@@ -25,6 +25,7 @@ const pages = ['dashboard', 'patients', 'doctors', 'departments', 'appointments'
             page.getByRole('button', { name: 'دخول إلى النظام' }).click(),
         ]);
         let checked = 0;
+        let formChecks = 0;
         for (const width of [320, 390, 1280]) {
             await page.setViewportSize({ width, height: 900 });
             for (const module of pages) {
@@ -37,7 +38,7 @@ const pages = ['dashboard', 'patients', 'doctors', 'departments', 'appointments'
                 assert.equal(await page.locator('.sidebar-links [aria-current="page"]').count(), 1, `${target} active section`);
                 assert.equal(await page.locator('.topbar .account-menu').count(), 0, 'account stays in navigation');
                 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${target} overflow at ${width}`);
-                assert.equal(await page.locator('.form-grid').count(), await page.locator('.form-actions').count(), `${target} consistent form actions`);
+                assert.equal(await page.locator('.content form').count(), 0, `${target} list contains no entry or update forms`);
                 assert(await page.locator('.table-wrap').evaluateAll(elements => elements.every(element => element.tabIndex === 0 && element.getAttribute('aria-label'))), `${target} accessible tables`);
                 assert(await page.locator('.table-wrap table').evaluateAll(tables => tables.every(table => table.rows.length > 1)), `${target} data rows or empty state`);
                 assert(await page.locator('input[type="hidden"]').evaluateAll(inputs => inputs.every(input => getComputedStyle(input).display === 'none')), 'hidden fields remain hidden');
@@ -59,13 +60,29 @@ const pages = ['dashboard', 'patients', 'doctors', 'departments', 'appointments'
                     await page.screenshot({ path: path.join(process.env.SHIFA_SCREENSHOTS, `${module}-${width}.png`), fullPage: true });
                 }
                 checked++;
+                if (!['dashboard', 'reports'].includes(module)) {
+                    const listUrl = page.url();
+                    await page.locator('.page-heading .page-action').click();
+                    assert(page.url().endsWith('/create.php'), `${module} explicit create button`);
+                    assert.equal(await page.locator('.form-page .form-grid').count(), 1, `${module} separate form`);
+                    assert.equal(await page.locator('.table-wrap').count(), 0, `${module} form does not contain list`);
+                    assert.equal(await page.locator('input[name="csrf"]').count(), 1, `${module} CSRF token`);
+                    assert.equal(await page.locator('input[name="csrf"]').inputValue().then(value => value.length > 0), true);
+                    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${module} form overflow at ${width}`);
+                    if (process.env.SHIFA_SCREENSHOTS && module === 'patients' && width !== 320) {
+                        await page.screenshot({ path: path.join(process.env.SHIFA_SCREENSHOTS, `patients-create-${width}.png`), fullPage: true });
+                    }
+                    await page.getByRole('link', { name: 'إلغاء والعودة', exact: true }).click();
+                    assert.equal(page.url(), listUrl, `${module} cancel returns to list`);
+                    formChecks++;
+                }
             }
         }
         await page.goto(`${base}/auth/logout.php`);
         assert(page.url().endsWith('/auth/login.php'), 'logout returns to login');
         assert.equal(await page.locator('.login-shell').count(), 1);
         assert.deepEqual(errors, [], 'no HTTP or JavaScript errors');
-        console.log(`PASS: ${checked} rendered management pages (12 modules × 3 widths), actual login/logout, navigation, branded headings/footer, forms, table/empty states, and asset requests.`);
+        console.log(`PASS: ${checked} form-free list pages + ${formChecks} dedicated forms, actual login/logout, explicit add buttons, cancel navigation, CSRF tokens, responsive layout and assets.`);
     } finally {
         await browser.close();
     }

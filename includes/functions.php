@@ -27,8 +27,13 @@ function show_flash(): void {
 }
 function money($amount): string { return number_format((float)$amount, 2).' ₪'; }
 
-function render_page_heading(string $title, string $description, string $icon): void {
-    echo '<div class="page-heading"><span class="page-symbol" aria-hidden="true"><svg><use href="'.e(BASE_URL).'/assets/brand/navigation.svg#'.e($icon).'"></use></svg></span><div><h1>'.e($title).'</h1><p>'.e($description).'</p></div></div>';
+function render_page_heading(string $title, string $description, string $icon, ?array $action = null): void {
+    echo '<div class="page-heading"><span class="page-symbol" aria-hidden="true"><svg><use href="'.e(BASE_URL).'/assets/brand/navigation.svg#'.e($icon).'"></use></svg></span><div class="page-heading-copy"><h1>'.e($title).'</h1><p>'.e($description).'</p></div>';
+    if ($action) {
+        $secondary = !empty($action['secondary']);
+        echo '<a class="btn page-action'.($secondary ? '' : ' primary').'" href="'.e(BASE_URL.'/'.$action['path']).'"><svg aria-hidden="true"><use href="'.e(BASE_URL).'/assets/brand/navigation.svg#'.($secondary ? 'back' : 'plus').'"></use></svg><span>'.e($action['label']).'</span></a>';
+    }
+    echo '</div>';
 }
 
 function status_badge(string $status): string {
