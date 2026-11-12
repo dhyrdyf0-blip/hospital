@@ -16,10 +16,14 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
     $error='اسم المستخدم أو كلمة المرور غير صحيحة.';
 }
 ?>
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تسجيل الدخول</title><link rel="stylesheet" href="../assets/css/style.css"></head>
-<body class="login-bg"><form class="login-card" method="post"><div class="logo">✚</div><h1>مستشفى الشفاء</h1><p>نظام الإدارة الذكي</p>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تسجيل الدخول — مستشفى الشفاء</title><meta name="theme-color" content="#153b46"><link rel="icon" type="image/svg+xml" href="../assets/brand/shifa-mark.svg"><link rel="stylesheet" href="../assets/css/style.css?v=<?= filemtime(__DIR__ . '/../assets/css/style.css') ?>"></head>
+<body class="login-bg"><main class="login-shell"><section class="login-intro" aria-label="مستشفى الشفاء">
+<div class="brand"><img class="brand-mark" src="../assets/brand/shifa-mark.svg" alt="" width="44" height="44"><span class="brand-copy"><strong>مستشفى الشفاء</strong><small>نظام إدارة المستشفى</small></span></div>
+<div><h2>كل تفاصيل الرعاية، في مكان واحد.</h2><p>مساحة موحدة لإدارة المرضى والمواعيد وعمليات المستشفى.</p></div>
+<div class="login-intro-note">وضوح في الإدارة. اهتمام بالتفاصيل.</div></section>
+<form class="login-card" method="post"><h1>مرحبًا بعودتك</h1><p>أدخل بيانات حسابك للوصول إلى مساحة العمل.</p>
 <?php if($error): ?><div class="alert danger"><?= e($error) ?></div><?php endif; ?>
 <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-<label>اسم المستخدم</label><input name="username" autocomplete="username" required autofocus>
-<label>كلمة المرور</label><input type="password" name="password" autocomplete="current-password" required>
-<button class="btn primary full">دخول إلى النظام</button><small>للتجربة بعد التثبيت: admin / Admin@12345</small></form></body></html>
+<label for="username">اسم المستخدم</label><input id="username" name="username" autocomplete="username" required autofocus>
+<label for="password">كلمة المرور</label><input id="password" type="password" name="password" autocomplete="current-password" required>
+<button class="btn primary full">دخول إلى النظام</button><small>للتجربة بعد التثبيت: admin / Admin@12345</small></form></main></body></html>
