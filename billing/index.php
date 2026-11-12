@@ -1,0 +1,17 @@
+<?php
+require_once __DIR__.'/../includes/functions.php'; require_role(['admin','accountant','reception']);
+if ($_SERVER['REQUEST_METHOD']==='POST') {
+ verify_csrf();
+ if(($_POST['action']??'')==='invoice') {
+  $s=$pdo->prepare('INSERT INTO invoices(patient_id,total_amount) VALUES(?,?)');
+  try{$s->execute([(int)$_POST['patient_id'],(float)$_POST['total_amount']]);flash('تم إنشاء الفاتورة.');}catch(PDOException $e){flash('تعذر إنشاء الفاتورة.','danger');}
+ } else {
+  try{$pdo->beginTransaction();$id=(int)$_POST['invoice_id'];$amount=(float)$_POST['amount'];if($amount<=0)throw new Exception();$s=$pdo->prepare('SELECT total_amount,paid_amount FROM invoices WHERE id=? FOR UPDATE');$s->execute([$id]);$inv=$s->fetch();if(!$inv||$amount>((float)$inv['total_amount']-(float)$inv['paid_amount']))throw new Exception();$pdo->prepare('INSERT INTO payments(invoice_id,amount,payment_method) VALUES(?,?,?)')->execute([$id,$amount,$_POST['payment_method']]);$paid=(float)$inv['paid_amount']+$amount;$status=$paid >= (float)$inv['total_amount']?'paid':'partial';$pdo->prepare('UPDATE invoices SET paid_amount=?,status=? WHERE id=?')->execute([$paid,$status,$id]);$pdo->commit();flash('تم تسجيل الدفعة.');}catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();flash('تعذر تسجيل الدفعة. تحققي من المبلغ ورقم الفاتورة.','danger');}
+ }
+ redirect('billing/index.php');
+}
+$page_title='الفواتير والمدفوعات';require __DIR__.'/../includes/header.php';$patients=$pdo->query('SELECT id,full_name FROM patients ORDER BY full_name')->fetchAll();$rows=$pdo->query('SELECT i.*,p.full_name patient FROM invoices i JOIN patients p ON p.id=i.patient_id ORDER BY i.id DESC')->fetchAll();
+?>
+<h1>الفواتير والمدفوعات</h1><div class="panel"><h2>إنشاء فاتورة</h2><form method="post" class="form-grid"><input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>"><input type="hidden" name="action" value="invoice"><label>المريض<select name="patient_id" required><?php foreach($patients as $p): ?><option value="<?= $p['id'] ?>"><?= e($p['full_name']) ?></option><?php endforeach; ?></select></label><label>إجمالي الفاتورة<input type="number" step=".01" min=".01" name="total_amount" required></label><button class="btn primary">إنشاء الفاتورة</button></form></div>
+<div class="panel"><h2>الفواتير</h2><div class="table-wrap"><table><tr><th>#</th><th>المريض</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>الحالة</th><th>تسجيل دفعة</th></tr><?php foreach($rows as $r): ?><tr><td><?= $r['id'] ?></td><td><?= e($r['patient']) ?></td><td><?= money($r['total_amount']) ?></td><td><?= money($r['paid_amount']) ?></td><td><?= money($r['total_amount']-$r['paid_amount']) ?></td><td><?= e($r['status']) ?></td><td><?php if($r['status']!=='paid'): ?><form method="post" class="inline-form"><input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>"><input type="hidden" name="action" value="payment"><input type="hidden" name="invoice_id" value="<?= $r['id'] ?>"><input type="number" name="amount" step=".01" min=".01" max="<?= e($r['total_amount']-$r['paid_amount']) ?>" placeholder="المبلغ" required><select name="payment_method"><option value="cash">نقداً</option><option value="card">بطاقة</option><option value="transfer">تحويل</option></select><button class="btn small">تسجيل</button></form><?php else: ?>مكتملة<?php endif; ?></td></tr><?php endforeach; ?></table></div></div>
+<?php require __DIR__.'/../includes/footer.php'; ?>
