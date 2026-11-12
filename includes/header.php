@@ -4,12 +4,12 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($page_title ?? APP_NAME) ?> - <?= e(APP_NAME) ?></title>
-<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css">
+<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=<?= filemtime(__DIR__ . '/../assets/css/style.css') ?>">
 </head><body>
-<header class="topbar"><div class="navigation-brand"><button class="menu-toggle" type="button" aria-controls="main-navigation" aria-expanded="true" aria-label="إغلاق القائمة"><span></span><span></span><span></span></button><a class="brand" href="<?= BASE_URL ?>/dashboard/index.php">✚ <?= e(APP_NAME) ?></a></div>
+<header class="topbar"><div class="navigation-brand"><button class="menu-toggle" type="button" aria-controls="main-navigation" aria-expanded="false" aria-label="فتح القائمة"><span></span><span></span><span></span></button><a class="brand" href="<?= BASE_URL ?>/dashboard/index.php">✚ <?= e(APP_NAME) ?></a></div>
 <div>مرحباً، <?= e($_SESSION['name'] ?? '') ?> <span class="role"><?= e($_SESSION['role'] ?? '') ?></span>
 <a class="logout" href="<?= BASE_URL ?>/auth/logout.php">تسجيل الخروج</a></div></header>
-<div class="layout"><aside class="sidebar" id="main-navigation" aria-label="القائمة الرئيسية"><nav class="sidebar-links">
+<div class="layout menu-closed"><aside class="sidebar" id="main-navigation" aria-label="القائمة الرئيسية" inert><nav class="sidebar-links">
 <a href="<?= BASE_URL ?>/dashboard/index.php">لوحة التحكم</a>
 <a href="<?= BASE_URL ?>/patients/index.php">المرضى</a>
 <a href="<?= BASE_URL ?>/doctors/index.php">الأطباء</a>

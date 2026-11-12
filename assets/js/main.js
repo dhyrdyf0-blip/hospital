@@ -12,8 +12,8 @@ document.addEventListener('DOMContentLoaded', () => {
         toggle.setAttribute('aria-label', open ? 'إغلاق القائمة' : 'فتح القائمة');
         sidebar.inert = !open;
     };
-    setOpen(!mobile.matches);
-    mobile.addEventListener('change', () => setOpen(!mobile.matches));
+    setOpen(false);
+    mobile.addEventListener('change', () => setOpen(false));
     toggle.addEventListener('click', () => setOpen(toggle.getAttribute('aria-expanded') !== 'true'));
     document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
