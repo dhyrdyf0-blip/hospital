@@ -6,7 +6,7 @@ function logged_in(): bool { return isset($_SESSION['user_id']); }
 function require_login(): void { if (!logged_in()) redirect('auth/login.php'); }
 function require_role(array $roles): void {
     require_login();
-    if (!in_array($_SESSION['role'] ?? '', $roles, true)) { http_response_code(403); exit('ليس لديك صلاحية للوصول إلى هذه الصفحة.'); }
+    if (!in_array($_SESSION['role'] ?? '', $roles, true)) { render_error(403, 'الوصول غير متاح', 'ليس لديك صلاحية للوصول إلى هذه الصفحة.'); }
 }
 function csrf_token(): string {
     if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(32));
@@ -15,14 +15,58 @@ function csrf_token(): string {
 function verify_csrf(): void {
     if ($_SERVER['REQUEST_METHOD'] === 'POST' &&
         !hash_equals($_SESSION['csrf'] ?? '', $_POST['csrf'] ?? '')) {
-        http_response_code(419); exit('انتهت صلاحية الطلب. أعيدي تحميل الصفحة.');
+        render_error(419, 'انتهت صلاحية الطلب', 'أعد تحميل الصفحة ثم حاول إرسال البيانات مجددًا.');
     }
 }
 function flash(string $message, string $type='success'): void { $_SESSION['flash']=['message'=>$message,'type'=>$type]; }
 function show_flash(): void {
     if (!empty($_SESSION['flash'])) {
-        $f=$_SESSION['flash']; echo '<div class="alert '.e($f['type']).'">'.e($f['message']).'</div>';
+        $f=$_SESSION['flash']; echo '<div role="status" class="alert '.e($f['type']).'">'.e($f['message']).'</div>';
         unset($_SESSION['flash']);
     }
 }
 function money($amount): string { return number_format((float)$amount, 2).' ₪'; }
+
+function render_page_heading(string $title, string $description, string $icon): void {
+    echo '<div class="page-heading"><span class="page-symbol" aria-hidden="true"><svg><use href="'.e(BASE_URL).'/assets/brand/navigation.svg#'.e($icon).'"></use></svg></span><div><h1>'.e($title).'</h1><p>'.e($description).'</p></div></div>';
+}
+
+function status_badge(string $status): string {
+    $statuses = [
+        'scheduled' => ['info', 'محجوز'],
+        'completed' => ['success', 'مكتمل'],
+        'cancelled' => ['danger', 'ملغى'],
+        'pending' => ['warning', 'قيد الانتظار'],
+        'paid' => ['success', 'مدفوعة'],
+        'partial' => ['warning', 'مدفوعة جزئيًا'],
+        'unpaid' => ['danger', 'غير مدفوعة'],
+        'admitted' => ['info', 'قيد التنويم'],
+        'discharged' => ['neutral', 'تم الخروج'],
+        'available' => ['success', 'متاحة'],
+        'occupied' => ['info', 'مشغولة'],
+        'maintenance' => ['warning', 'قيد الصيانة'],
+        'active' => ['success', 'فعال'],
+        'inactive' => ['neutral', 'موقوف'],
+    ];
+    [$tone, $label] = $statuses[$status] ?? ['neutral', $status];
+    return '<span class="status-badge status-'.e($tone).'">'.e($label).'</span>';
+}
+
+function display_label(string $value): string {
+    return ['male'=>'ذكر', 'female'=>'أنثى', 'admin'=>'مدير النظام', 'doctor'=>'طبيب', 'reception'=>'استقبال', 'pharmacist'=>'صيدلي', 'accountant'=>'محاسب', 'lab'=>'مختبر'][$value] ?? $value;
+}
+
+function table_empty_state(array $rows, int $columns, string $message): void {
+    if (!$rows) {
+        echo '<tr><td colspan="'.$columns.'"><div class="empty-state"><svg aria-hidden="true"><use href="'.e(BASE_URL).'/assets/brand/navigation.svg#medical_records"></use></svg><span>'.e($message).'</span></div></td></tr>';
+    }
+}
+
+function render_error(int $code, string $title, string $message): never {
+    http_response_code($code);
+    $error_code = $code;
+    $error_title = $title;
+    $error_message = $message;
+    require __DIR__.'/error.php';
+    exit;
+}

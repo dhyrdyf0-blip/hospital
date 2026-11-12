@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
 <div><h2>كل تفاصيل الرعاية، في مكان واحد.</h2><p>مساحة موحدة لإدارة المرضى والمواعيد وعمليات المستشفى.</p></div>
 <div class="login-intro-note">وضوح في الإدارة. اهتمام بالتفاصيل.</div></section>
 <form class="login-card" method="post"><h1>مرحبًا بعودتك</h1><p>أدخل بيانات حسابك للوصول إلى مساحة العمل.</p>
-<?php if($error): ?><div class="alert danger"><?= e($error) ?></div><?php endif; ?>
+<?php if($error): ?><div class="alert danger" role="alert"><?= e($error) ?></div><?php endif; ?>
 <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
 <label for="username">اسم المستخدم</label><input id="username" name="username" autocomplete="username" required autofocus>
 <label for="password">كلمة المرور</label><input id="password" type="password" name="password" autocomplete="current-password" required>

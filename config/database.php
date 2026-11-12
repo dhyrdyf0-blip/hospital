@@ -10,5 +10,9 @@ try {
     );
 } catch (PDOException $e) {
     http_response_code(500);
-    exit('تعذر الاتصال بقاعدة البيانات. تأكدي من تشغيل MySQL واستيراد قاعدة البيانات.');
+    $error_code = 500;
+    $error_title = 'تعذر الاتصال بقاعدة البيانات';
+    $error_message = 'تأكد من تشغيل MySQL واستيراد قاعدة البيانات، ثم أعد المحاولة.';
+    require __DIR__.'/../includes/error.php';
+    exit;
 }

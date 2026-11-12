@@ -1,1 +1,1 @@
-</main></div><script src="<?= BASE_URL ?>/assets/js/main.js?v=<?= filemtime(__DIR__ . '/../assets/js/main.js') ?>"></script></body></html>
+<footer class="site-footer"><span class="site-footer-brand"><img src="<?= BASE_URL ?>/assets/brand/shifa-symbol.svg" alt="" width="22" height="22"><?= e(APP_NAME) ?></span><span>نظام إدارة المستشفى · <?= date('Y') ?></span></footer></main></div><script src="<?= BASE_URL ?>/assets/js/main.js?v=<?= filemtime(__DIR__ . '/../assets/js/main.js') ?>"></script></body></html>
