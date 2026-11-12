@@ -33,3 +33,45 @@ document.addEventListener('DOMContentLoaded', () => {
         select.addEventListener('change', () => select.closest('form').requestSubmit());
     });
 });
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (typeof TomSelect === 'undefined') return;
+    const normalize = text => text.normalize('NFKD').replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/ى/g, 'ي').toLowerCase();
+    document.querySelectorAll('.form-grid select').forEach((select, index) => {
+        if (select.tomselect || select.multiple || select.dataset.search === 'false') return;
+        const label = select.labels[0];
+        const name = select.getAttribute('aria-label') || (label ? label.firstChild.textContent.trim() : 'القائمة');
+        if (!select.id) select.id = `search-select-${index}`;
+        if (label) label.htmlFor = select.id;
+        new TomSelect(select, {
+            plugins: ['dropdown_input'],
+            dropdownParent: 'body',
+            dropdownClass: 'ts-dropdown shifa-select-dropdown',
+            create: false,
+            maxItems: 1,
+            maxOptions: 100,
+            closeAfterSelect: true,
+            selectOnTab: true,
+            hideSelected: false,
+            placeholder: 'اكتب للبحث والاختيار…',
+            searchField: ['searchText'],
+            score(query) { return this.getScoreFunction(normalize(query)); },
+            onInitialize() {
+                Object.values(this.options).forEach(option => { option.searchText = normalize(option.text); });
+                this.focus_node.removeAttribute('aria-labelledby');
+                this.focus_node.setAttribute('aria-label', name);
+                this.focus_node.setAttribute('aria-required', String(select.required));
+                this.control_input.setAttribute('aria-label', `بحث في ${name}`);
+                this.control_input.placeholder = 'اكتب جزءًا من الاسم أو الخيار…';
+                this.dropdown_content.removeAttribute('aria-labelledby');
+                this.dropdown_content.setAttribute('aria-label', `خيارات ${name}`);
+                select.setAttribute('aria-hidden', 'true');
+            },
+            render: {
+                no_results(data, escape) {
+                    return `<div class="no-results" role="status">${data.input ? `لا توجد نتائج مطابقة لـ «${escape(data.input)}».` : 'لا توجد خيارات متاحة.'}</div>`;
+                }
+            }
+        });
+    });
+});

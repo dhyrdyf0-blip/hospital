@@ -6,6 +6,7 @@
 <title><?= e($page_title ?? APP_NAME) ?> - <?= e(APP_NAME) ?></title>
 <meta name="theme-color" content="#153b46">
 <link rel="icon" type="image/svg+xml" href="<?= BASE_URL ?>/assets/brand/shifa-mark.svg">
+<link rel="stylesheet" href="<?= BASE_URL ?>/assets/vendor/tom-select/tom-select.default.min.css">
 <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=<?= filemtime(__DIR__ . '/../assets/css/style.css') ?>">
 </head><body>
 <header class="topbar"><div class="navigation-brand"><button class="menu-toggle" type="button" aria-controls="main-navigation" aria-expanded="false" aria-label="فتح القائمة"><span></span><span></span><span></span></button><a class="brand" href="<?= BASE_URL ?>/dashboard/index.php"><img class="brand-mark" src="<?= BASE_URL ?>/assets/brand/shifa-mark.svg" alt="" width="44" height="44"><span class="brand-copy"><strong><?= e(APP_NAME) ?></strong><small>نظام إدارة المستشفى</small></span></a></div><span class="workspace-label"><?= e($page_title ?? 'مساحة العمل') ?></span>

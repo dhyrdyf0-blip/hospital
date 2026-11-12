@@ -14,6 +14,12 @@ const base = (process.env.SHIFA_BASE_URL || 'http://127.0.0.1/shifa_hospital').r
     const oldPassword = 'Qa!'+randomBytes(12).toString('hex');
     const newPassword = 'Qb!'+randomBytes(12).toString('hex');
     let id;
+    const choose = async (page, name, value) => {
+        await page.locator(`select[name="${name}"] + .ts-wrapper .ts-control`).click();
+        const dropdown=page.locator('.shifa-select-dropdown:visible');
+        await dropdown.locator('.dropdown-input').fill('');
+        await dropdown.locator(`.option[data-value="${value}"]`).click();
+    };
     const submit = async page => Promise.all([page.waitForNavigation(),page.locator('.form-grid button').click()]);
     const login = async (page, user, password, success=true) => {
         await page.goto(`${base}/auth/logout.php`);
@@ -29,7 +35,7 @@ const base = (process.env.SHIFA_BASE_URL || 'http://127.0.0.1/shifa_hospital').r
         await admin.locator('[name="full_name"]').fill('مستخدم اختبار الحسابات');
         await admin.locator('[name="username"]').fill(username);
         await admin.locator('[name="password"]').fill(oldPassword);
-        await admin.locator('[name="role"]').selectOption('doctor');
+        await choose(admin,'role','doctor');
         await submit(admin);
         await admin.locator('[name="users_q"]').fill(username);
         await Promise.all([admin.waitForNavigation(),admin.getByRole('button',{name:'بحث',exact:true}).click()]);
@@ -53,7 +59,7 @@ const base = (process.env.SHIFA_BASE_URL || 'http://127.0.0.1/shifa_hospital').r
         await login(member,renamed,newPassword);
         assert.equal((await member.goto(`${base}/medical_records/index.php`)).status(),200);
         await admin.goto(`${base}/auth/edit.php?id=${id}`);
-        await admin.locator('[name="role"]').selectOption('reception');
+        await choose(admin,'role','reception');
         await submit(admin);
         assert.equal((await member.reload()).status(),403,'changed permissions apply to an existing session');
         assert.equal((await member.goto(`${base}/auth/edit.php?id=${id}`)).status(),403,'non-admin cannot edit users');

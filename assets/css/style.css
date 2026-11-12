@@ -273,3 +273,23 @@ th[aria-sort='ascending'], th[aria-sort='descending'] { background: var(--mint);
   .pagination { gap: 3px; }
   .page-link { min-width: 30px; padding: 5px 6px; font-size: 11px; }
 }
+
+/* Search within entry-form selects. Native selects remain the submitted fields. */
+.form-grid .ts-wrapper { width: 100%; min-width: 0; margin-top: 7px; font-weight: 400; }
+.form-grid .ts-control { min-height: 46px; padding: 10px 12px; padding-inline-end: 36px; border: 1px solid #bccfca; border-radius: 8px; background: #fff !important; color: var(--ink); box-shadow: none; font: inherit; line-height: 1.7; cursor: pointer; }
+.form-grid .ts-wrapper.single .ts-control::after { right: auto; left: 13px; border-top-color: var(--muted); }
+.form-grid .ts-control .item { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.form-grid .ts-control > input { min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: 0; color: var(--ink); font: inherit; }
+.form-grid .ts-wrapper.focus .ts-control { border-color: var(--teal); outline: 2px solid #a5d8cd; outline-offset: 1px; box-shadow: none; }
+.form-grid select:user-invalid + .ts-wrapper .ts-control { border-color: var(--danger); }
+.form-grid .ts-wrapper.disabled .ts-control { background: var(--bg) !important; cursor: not-allowed; }
+.shifa-select-dropdown { direction: rtl; text-align: right; z-index: 20; border: 1px solid #aaccc1; border-radius: 10px; overflow: hidden; background: #fff; color: var(--ink); font-family: var(--font); font-size: 14px; box-shadow: 0 10px 30px #153b4620; }
+.shifa-select-dropdown .dropdown-input-wrap { padding: 10px; border-bottom: 1px solid var(--line); }
+.shifa-select-dropdown .dropdown-input { width: 100%; min-height: 44px; margin: 0; padding: 9px 12px; border: 1px solid #bccfca; border-radius: 7px; background: #fff; color: var(--ink); font: inherit; }
+.shifa-select-dropdown .ts-dropdown-content { max-height: min(260px, 40dvh); padding: 5px; }
+.shifa-select-dropdown .option { padding: 10px 12px; border-radius: 6px; line-height: 1.7; overflow-wrap: anywhere; }
+.shifa-select-dropdown .active { background: var(--mint); color: var(--navy); }
+.shifa-select-dropdown .selected { color: #075f5b; font-weight: 600; }
+.shifa-select-dropdown .highlight { background: #ddf2ea; border-radius: 2px; }
+.shifa-select-dropdown .no-results { padding: 16px 12px; color: var(--muted); line-height: 1.8; overflow-wrap: anywhere; }
+@media print { .shifa-select-dropdown { display: none !important; } }
