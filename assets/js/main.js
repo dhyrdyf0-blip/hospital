@@ -1,4 +1,4 @@
-document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('form').forEach(form=>{form.addEventListener('submit',()=>{const b=form.querySelector('button[type="submit"],button:not([type])');if(b){b.dataset.original=b.textContent;b.textContent='جارٍ الحفظ...';b.disabled=true;}});});});
+document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('form[method="post"]').forEach(form=>{form.addEventListener('submit',()=>{const b=form.querySelector('button[type="submit"],button:not([type])');if(b){b.dataset.original=b.textContent;b.textContent='جارٍ الحفظ...';b.disabled=true;}});});});
 document.addEventListener('DOMContentLoaded', () => {
     const toggle = document.querySelector('.menu-toggle');
     const layout = document.querySelector('.layout');
@@ -26,5 +26,10 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     sidebar.addEventListener('click', (event) => {
         if (mobile.matches && event.target.closest('a')) setOpen(false);
+    });
+});
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.table-length').forEach(select => {
+        select.addEventListener('change', () => select.closest('form').requestSubmit());
     });
 });

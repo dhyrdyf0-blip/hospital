@@ -1,9 +1,30 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/tables.php';
 function e($value): string { return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function redirect(string $path): never { header('Location: '.BASE_URL.'/'.$path); exit; }
 function logged_in(): bool { return isset($_SESSION['user_id']); }
-function require_login(): void { if (!logged_in()) redirect('auth/login.php'); }
+function require_login(): void {
+    global $pdo;
+    if (!logged_in()) redirect('auth/login.php');
+    static $checked_id = null;
+    static $account = null;
+    $id = (int)$_SESSION['user_id'];
+    if ($checked_id !== $id) {
+        $statement = $pdo->prepare('SELECT id,full_name,role,is_active FROM users WHERE id=?');
+        $statement->execute([$id]);
+        $account = $statement->fetch();
+        $checked_id = $id;
+    }
+    if (!$account || !(int)$account['is_active']) {
+        $_SESSION = [];
+        session_regenerate_id(true);
+        flash('الحساب غير مفعل. يرجى مراجعة مسؤول النظام.', 'danger');
+        redirect('auth/login.php');
+    }
+    $_SESSION['name'] = $account['full_name'];
+    $_SESSION['role'] = $account['role'];
+}
 function require_role(array $roles): void {
     require_login();
     if (!in_array($_SESSION['role'] ?? '', $roles, true)) { render_error(403, 'الوصول غير متاح', 'ليس لديك صلاحية للوصول إلى هذه الصفحة.'); }
@@ -36,8 +57,8 @@ function render_page_heading(string $title, string $description, string $icon, ?
     echo '</div>';
 }
 
-function status_badge(string $status): string {
-    $statuses = [
+function status_definitions(): array {
+    return [
         'scheduled' => ['info', 'محجوز'],
         'completed' => ['success', 'مكتمل'],
         'cancelled' => ['danger', 'ملغى'],
@@ -53,7 +74,10 @@ function status_badge(string $status): string {
         'active' => ['success', 'فعال'],
         'inactive' => ['neutral', 'موقوف'],
     ];
-    [$tone, $label] = $statuses[$status] ?? ['neutral', $status];
+}
+
+function status_badge(string $status): string {
+    [$tone, $label] = status_definitions()[$status] ?? ['neutral', $status];
     return '<span class="status-badge status-'.e($tone).'">'.e($label).'</span>';
 }
 

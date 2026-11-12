@@ -38,7 +38,7 @@ const pages = ['dashboard', 'patients', 'doctors', 'departments', 'appointments'
                 assert.equal(await page.locator('.sidebar-links [aria-current="page"]').count(), 1, `${target} active section`);
                 assert.equal(await page.locator('.topbar .account-menu').count(), 0, 'account stays in navigation');
                 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${target} overflow at ${width}`);
-                assert.equal(await page.locator('.content form').count(), 0, `${target} list contains no entry or update forms`);
+                assert.equal(await page.locator('.content .form-grid, .content .inline-form').count(), 0, `${target} list contains no entry or update forms`);
                 assert(await page.locator('.table-wrap').evaluateAll(elements => elements.every(element => element.tabIndex === 0 && element.getAttribute('aria-label'))), `${target} accessible tables`);
                 assert(await page.locator('.table-wrap table').evaluateAll(tables => tables.every(table => table.rows.length > 1)), `${target} data rows or empty state`);
                 assert(await page.locator('input[type="hidden"]').evaluateAll(inputs => inputs.every(input => getComputedStyle(input).display === 'none')), 'hidden fields remain hidden');

@@ -12,10 +12,11 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
  redirect('departments/index.php');
 }
 $page_title='إدارة الأقسام'; require __DIR__.'/../includes/header.php';
-$rows=$pdo->query("SELECT * FROM departments ORDER BY id DESC LIMIT 100")->fetchAll();
+$departments_table=paginate_table($pdo, "SELECT * FROM departments", ['id'=>'#','name'=>'اسم القسم','description'=>'الوصف','created_at'=>'تاريخ الإضافة'], 'departments', 'الأقسام', ['id'=>'desc']);
+$rows=$departments_table['rows'];
 ?>
 <?php render_page_heading('إدارة الأقسام', 'تنظيم أقسام المستشفى وبياناتها التعريفية.', 'departments', ['label'=>'إضافة قسم', 'path'=>'departments/create.php']); ?>
 
-<div class="panel"><h2 class="section-heading"><span>الأقسام المسجلة</span><span class="section-count"><?= count($rows) ?> سجل</span></h2><div class="table-wrap" role="region" tabindex="0" aria-label="الأقسام المسجلة"><table><tr><th>#</th><th>اسم القسم</th><th>الوصف</th><th>تاريخ الإضافة</th></tr><?php table_empty_state($rows, 4, 'لا توجد سجلات حتى الآن. استخدم زر «إضافة قسم» أعلى الصفحة للبدء.'); ?><?php foreach($rows as $r): ?><tr><td><?= (int)$r['id'] ?></td><td><?= e($r["name"]) ?></td><td><?= e($r["description"]) ?></td><td><?= e($r['created_at'] ?? $r['appointment_date'] ?? $r['record_date'] ?? '') ?></td></tr><?php endforeach; ?>
-</table></div></div>
+<div class="panel"><h2 class="section-heading"><span>الأقسام المسجلة</span><span class="section-count"><?= $departments_table['filtered'] ?> سجل</span></h2><?php render_table_controls($departments_table); ?><div class="table-wrap" id="<?= e($departments_table['id']) ?>" role="region" tabindex="0" aria-label="الأقسام المسجلة"><table><?php render_table_header($departments_table); ?><tbody><?php table_empty_state($rows, 4, 'لا توجد سجلات حتى الآن. استخدم زر «إضافة قسم» أعلى الصفحة للبدء.'); ?><?php foreach($rows as $r): ?><tr><td><?= (int)$r['id'] ?></td><td><?= e($r["name"]) ?></td><td><?= e($r["description"]) ?></td><td><?= e($r['created_at'] ?? $r['appointment_date'] ?? $r['record_date'] ?? '') ?></td></tr><?php endforeach; ?>
+</tbody></table></div><?php render_table_pagination($departments_table); ?></div>
 <?php require __DIR__.'/../includes/footer.php'; ?>
