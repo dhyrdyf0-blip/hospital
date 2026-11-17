@@ -35,15 +35,29 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
 $page_title='تغيير كلمة المرور';
 // A restricted standalone page prevents navigation before the initial password is changed.
 ?>
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?= e($page_title) ?> — <?= e(APP_NAME) ?></title><link rel="stylesheet" href="<?= e(BASE_URL) ?>/assets/css/style.css"></head>
-<body class="login-bg"><main class="login-shell"><form method="post" class="login-card">
-<h1>تغيير كلمة المرور</h1>
-<p><?= (int)$account['must_change_password'] ? 'يجب تغيير كلمة المرور الأولية قبل استخدام النظام.' : 'اختر كلمة مرور قوية لحماية حسابك.' ?></p>
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title><?= e($page_title) ?> — <?= e(APP_NAME) ?></title><meta name="theme-color" content="#153b46">
+<link rel="icon" type="image/svg+xml" href="<?= e(BASE_URL) ?>/assets/brand/shifa-mark.svg">
+<link rel="stylesheet" href="<?= e(BASE_URL) ?>/assets/css/style.css?v=<?= filemtime(__DIR__.'/../assets/css/style.css') ?>"></head>
+<body class="login-bg"><main class="login-shell password-shell">
+<section class="login-intro" aria-label="مستشفى الشفاء">
+<div class="brand"><img class="brand-mark" src="<?= e(BASE_URL) ?>/assets/brand/shifa-mark.svg" alt="" width="44" height="44"><span class="brand-copy"><strong><?= e(APP_NAME) ?></strong><small>نظام إدارة المستشفى</small></span></div>
+<div><span class="password-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg></span><h2>حماية حسابك، بداية آمنة.</h2><p>كلمة مرور خاصة بك تحافظ على أمان حسابك وخصوصية العمل.</p></div>
+<div class="login-intro-note">وضوح في الإدارة. اهتمام بالتفاصيل.</div>
+</section>
+<form method="post" class="login-card password-card" aria-labelledby="password-title">
+<span class="password-context"><?= (int)$account['must_change_password'] ? 'إعداد الحساب · الخطوة الأولى' : 'إعدادات الحساب · الأمان' ?></span>
+<h1 id="password-title">تغيير كلمة المرور</h1>
+<p><?= (int)$account['must_change_password'] ? 'لحماية حسابك، غيّر كلمة المرور الأولية للمتابعة إلى النظام.' : 'حدّث كلمة المرور الخاصة بك للحفاظ على أمان حسابك.' ?></p>
 <?php if ($error): ?><div class="alert danger" role="alert"><?= e($error) ?></div><?php endif; ?>
 <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
 <label for="current_password">كلمة المرور الحالية</label><input id="current_password" name="current_password" type="password" autocomplete="current-password" required maxlength="72">
-<label for="password">كلمة المرور الجديدة</label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="72">
-<p>12 حرفًا على الأقل، تشمل حرفًا كبيرًا وصغيرًا ورقمًا ورمزًا.</p>
-<label for="password_confirmation">تأكيد كلمة المرور</label><input id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" required minlength="12" maxlength="72">
-<button class="btn primary">حفظ كلمة المرور</button><a href="<?= e(BASE_URL) ?>/auth/logout.php">تسجيل الخروج</a>
+<label for="password">كلمة المرور الجديدة</label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="72" aria-describedby="password-requirements">
+<div class="password-requirements" id="password-requirements"><strong>اختر كلمة مرور قوية</strong><ul><li>12 حرفًا على الأقل.</li><li>حرف كبير وصغير ورقم ورمز.</li></ul></div>
+<label for="password_confirmation">تأكيد كلمة المرور الجديدة</label><input id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" required minlength="12" maxlength="72">
+<div class="password-actions"><button class="btn primary full">حفظ كلمة المرور</button>
+<?php if (!(int)$account['must_change_password']): ?><a class="btn" href="<?= e(BASE_URL) ?>/dashboard/index.php">إلغاء والعودة</a><?php endif; ?>
+<a class="password-signout" href="<?= e(BASE_URL) ?>/auth/logout.php">تسجيل الخروج</a></div>
+<span class="field-hint password-session-note">بعد الحفظ، سجّل الدخول مجددًا بكلمة المرور الجديدة.</span>
 </form></main></body></html>

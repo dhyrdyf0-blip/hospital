@@ -13,8 +13,8 @@
 </header>
 <div class="layout menu-closed"><aside class="sidebar" id="main-navigation" aria-label="القائمة الرئيسية" inert><div class="account-menu" aria-label="حساب المستخدم">
 <div class="account-name"><svg class="account-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span><?= e($_SESSION['name'] ?? '') ?></span></div>
-<a href="<?= BASE_URL ?>/auth/change-password.php">تغيير كلمة المرور</a>
-<a class="logout" href="<?= BASE_URL ?>/auth/logout.php"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M9 12h9"/></svg><span>تسجيل الخروج</span></a></div><nav class="sidebar-links">
+<div class="account-actions"><a class="account-security" href="<?= BASE_URL ?>/auth/change-password.php"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><span>تغيير كلمة المرور</span></a>
+<a class="logout" href="<?= BASE_URL ?>/auth/logout.php"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M9 12h9"/></svg><span>تسجيل الخروج</span></a></div></div><nav class="sidebar-links">
 <a href="<?= BASE_URL ?>/dashboard/index.php"<?= $current_page === 'dashboard' ? ' aria-current="page"' : '' ?>><svg class="nav-icon" aria-hidden="true"><use href="<?= BASE_URL ?>/assets/brand/navigation.svg#dashboard"></use></svg><span>لوحة التحكم</span></a>
 <a href="<?= BASE_URL ?>/patients/index.php"<?= $current_page === 'patients' ? ' aria-current="page"' : '' ?>><svg class="nav-icon" aria-hidden="true"><use href="<?= BASE_URL ?>/assets/brand/navigation.svg#patients"></use></svg><span>المرضى</span></a>
 <a href="<?= BASE_URL ?>/doctors/index.php"<?= $current_page === 'doctors' ? ' aria-current="page"' : '' ?>><svg class="nav-icon" aria-hidden="true"><use href="<?= BASE_URL ?>/assets/brand/navigation.svg#doctors"></use></svg><span>الأطباء</span></a>
