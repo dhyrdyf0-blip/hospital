@@ -104,6 +104,19 @@ const pause = ms=>new Promise(resolve=>setTimeout(resolve,ms));
     child.on('error',reject);child.on('exit',code=>code===0?(process.stdout.write(output),resolve()):reject(new Error(output)));
    });
   }
+  await login(page,'admin',newPassword);
+  const logDirectory=environment.APP_LOG_DIR;
+  fs.renameSync(logDirectory,logDirectory+'-saved');
+  try {
+   fs.writeFileSync(logDirectory,'unavailable log directory fixture');
+   const response=await page.goto(`${base}/auth/errors.php`);
+   assert.equal(response.status(),200,'Log configuration failure must not crash the admin page');
+   assert((await page.locator('.alert.danger').innerText()).includes('تعذر قراءة سجل الأخطاء'));
+   assert(!(await page.locator('main').innerText()).includes('لا توجد أخطاء مسجلة'));
+  } finally {
+   fs.unlinkSync(logDirectory);
+   fs.renameSync(logDirectory+'-saved',logDirectory);
+  }
   console.log('PASS: fresh forced change, account/IP limits across sessions, lock expiry, blocked writes, password policy/current-password/confirmation/CSRF, old credential rejection, session revocation, idle timeout and cookie protections.');
  } finally {
   if(browser)await browser.close();

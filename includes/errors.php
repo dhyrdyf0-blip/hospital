@@ -3,18 +3,75 @@ declare(strict_types=1);
 ini_set('display_errors', '0');
 ini_set('zend.exception_ignore_args', '1');
 
+function log_path_is_within(string $path, string $parent): bool {
+    $normalize = static function(string $value): string {
+        $value = str_replace('\\', '/', $value);
+        if (DIRECTORY_SEPARATOR === '\\' || preg_match('~^[a-z]:/~i', $value) || str_starts_with($value, '//')) $value = strtolower($value);
+        return rtrim($value, '/');
+    };
+    $path = $normalize($path);
+    $parent = $normalize($parent);
+    return $path === $parent || str_starts_with($path, $parent.'/');
+}
+
+function default_error_log_directory(string $projectRoot, string $documentRoot): string {
+    $directory = dirname($projectRoot).'/.hospital-logs';
+    // XAMPP serves htdocs: its sibling directory keeps logs outside HTTP access.
+    if (log_path_is_within($directory, $documentRoot)) {
+        $directory = dirname($documentRoot).'/.hospital-logs';
+    }
+    return $directory;
+}
+
 function error_log_directory(): string {
-    $directory = getenv('APP_LOG_DIR') ?: dirname(__DIR__, 2).'/.hospital-logs';
     $root = realpath(dirname(__DIR__));
+    $documentRoot = !empty($_SERVER['DOCUMENT_ROOT']) ? realpath($_SERVER['DOCUMENT_ROOT']) : false;
+    $documentRoot = $documentRoot ?: $root;
+    $directory = getenv('APP_LOG_DIR') ?: default_error_log_directory($root, $documentRoot);
     if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
         throw new RuntimeException('Cannot create private error directory.');
     }
     $real = realpath($directory);
-    $documentRoot = realpath($_SERVER['DOCUMENT_ROOT'] ?? '') ?: $root;
-    if ($real === $root || str_starts_with($real, $root.DIRECTORY_SEPARATOR) || $real === $documentRoot || str_starts_with($real, $documentRoot.DIRECTORY_SEPARATOR)) {
+    if (!$real || log_path_is_within($real, $root) || log_path_is_within($real, $documentRoot)) {
         throw new RuntimeException('APP_LOG_DIR must be outside the web document root and checkout.');
     }
     return $real;
+}
+
+function read_application_errors(): array {
+    $records = [];
+    $unavailable = false;
+    try {
+        $files = glob(error_log_directory().'/errors-*.jsonl');
+        if ($files === false) throw new RuntimeException('Cannot list error logs.');
+        rsort($files);
+        foreach (array_slice($files, 0, 7) as $file) {
+            $handle = null;
+            try {
+                $handle = fopen($file, 'rb');
+                $size = fstat($handle)['size'];
+                if ($size > 262144) {
+                    if (fseek($handle, -262144, SEEK_END) !== 0) throw new RuntimeException('Cannot seek error log.');
+                    fgets($handle);
+                }
+                while (($line = fgets($handle)) !== false) {
+                    $record = json_decode($line, true);
+                    if (!is_array($record)) continue;
+                    // Reject corrupt rows before rendering or sorting them.
+                    if (!is_string($record['id'] ?? null) || !is_string($record['time'] ?? null) || !is_string($record['type'] ?? null)) continue;
+                    $records[] = $record;
+                }
+            } catch (Throwable $error) {
+                $unavailable = true;
+            } finally {
+                if (is_resource($handle)) fclose($handle);
+            }
+        }
+    } catch (Throwable $error) {
+        $unavailable = true;
+    }
+    usort($records, static fn($a, $b)=>strcmp($b['time'], $a['time']));
+    return ['records'=>array_slice($records, 0, 100), 'unavailable'=>$unavailable];
 }
 
 function log_application_error(Throwable $error): string {
@@ -63,7 +120,7 @@ function operation_error(Throwable $error, string $message): string {
 }
 
 function show_error_page(int $code, ?string $reference = null): never {
-    $pages = [400=>['طلب غير صالح','تحقق من البيانات ثم أعد المحاولة.'],401=>['يلزم تسجيل الدخول','سجّل الدخول للوصول إلى هذه الصفحة.'],403=>['الوصول ممنوع','ليس لديك صلاحية لتنفيذ هذه العملية.'],404=>['الصفحة غير موجودة','تحقق من الرابط المطلوب.'],405=>['طريقة الطلب غير مسموحة','استخدم النموذج المخصص لهذه العملية.'],419=>['انتهت صلاحية الطلب','أعد تحميل الصفحة ثم أرسل النموذج مجددًا.'],422=>['البيانات غير صالحة','راجع القيم المدخلة.'],429=>['محاولات كثيرة','انتظر قليلًا ثم حاول مجددًا.'],500=>['حدث خطأ غير متوقع','تعذر إكمال العملية. راجع مسؤول النظام برقم التتبع.'],503=>['الخدمة غير متاحة','تعذر الوصول إلى الخدمة المطلوبة. حاول لاحقًا.']];
+    $pages = [400=>['طلب غير صالح','تحقق من البيانات ثم أعد المحاولة.'],401=>['يلزم تسجيل الدخول','سجّل الدخول للوصول إلى هذه الصفحة.'],403=>['الوصول ممنوع','ليس لديك صلاحية لتنفيذ هذه العملية.'],404=>['الصفحة غير موجودة','تحقق من الرابط المطلوب.'],405=>['طريقة الطلب غير مسموحة','استخدم النموذج المخصص لهذه العملية.'],419=>['انتهت صلاحية الطلب','أعد تحميل الصفحة ثم أرسل النموذج مجددًا.'],422=>['البيانات غير صالحة','راجع القيم المدخلة.'],429=>['محاولات كثيرة','انتظر قليلًا ثم حاول مجددًا.'],500=>['حدث خطأ غير متوقع','تعذر إكمال العملية. راجع مسؤول النظام.'],503=>['الخدمة غير متاحة','تعذر الوصول إلى الخدمة المطلوبة. حاول لاحقًا.']];
     $error_code = isset($pages[$code]) ? $code : 500;
     [$error_title, $error_message] = $pages[$error_code];
     if ($reference) $error_message .= ' رقم التتبع: '.$reference;
