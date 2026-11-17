@@ -12,7 +12,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
  try {
   $stmt=$pdo->prepare("INSERT INTO doctors (department_id,full_name,specialization,phone,email,consultation_fee) VALUES (?,?,?,?,?,?)");
   $stmt->execute($vals); flash('تمت إضافة السجل بنجاح.');
- } catch(PDOException $e) { flash('تعذر حفظ السجل. راجعي البيانات المدخلة.','danger'); }
+ } catch(PDOException $e) { $operation_exception = $e;  flash(operation_error($operation_exception, 'تعذر حفظ السجل. راجعي البيانات المدخلة.'),'danger'); }
  redirect('doctors/index.php');
 }
 $page_title='إدارة الأطباء'; require __DIR__.'/../includes/header.php';

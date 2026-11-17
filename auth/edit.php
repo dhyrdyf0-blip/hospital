@@ -18,8 +18,8 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
     $password = $input('password');
     if (!preg_match('/^.{1,150}$/us', $user['full_name']) || !preg_match('/^.{1,80}$/us', $user['username']) || !isset($roles[$user['role']]) || !in_array($active,['0','1'],true)) {
         $error = 'تحقق من الاسم واسم المستخدم والصلاحية وحالة الحساب.';
-    } elseif ($password !== '' && (!preg_match('/^.{10,}$/us', $password) || strlen($password)>72 || str_contains($password, "\0"))) {
-        $error = 'كلمة المرور الجديدة يجب أن تحتوي على 10 أحرف على الأقل، وألا تكون طويلة جدًا.';
+    } elseif ($password !== '' && ($policy = password_policy_error($password))) {
+        $error = $policy;
     } elseif ($password !== '' && $password !== $input('password_confirmation')) {
         $error = 'تأكيد كلمة المرور غير مطابق.';
     } elseif ((int)$user['id']===(int)$_SESSION['user_id'] && ($active!=='1' || $user['role']!=='admin')) {
@@ -28,13 +28,18 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
         try {
             $values = [$user['full_name'],$user['username'],$user['role'],(int)$active];
             $sql = 'UPDATE users SET full_name=?,username=?,role=?,is_active=?';
-            if ($password !== '') { $sql .= ',password=?'; $values[] = password_hash($password,PASSWORD_DEFAULT); }
+            if ($password !== '') { $sql .= ',password=?,must_change_password=0'; $values[] = password_hash($password,PASSWORD_DEFAULT); }
             $values[] = (int)$user['id'];
             $pdo->prepare($sql.' WHERE id=?')->execute($values);
+            if ($password !== '' && (int)$user['id']===(int)$_SESSION['user_id']) {
+                reset_authentication();
+                flash('تم تغيير كلمة المرور. سجّل الدخول مجددًا.');
+                redirect('auth/login.php');
+            }
             flash('تم تحديث بيانات المستخدم'.($password !== '' ? ' وكلمة المرور' : '').' بنجاح.');
             redirect('auth/users.php');
-        } catch (PDOException $exception) {
-            $error = 'تعذر حفظ البيانات. قد يكون اسم المستخدم مستخدمًا لحساب آخر.';
+        } catch (PDOException $exception) { $operation_exception = $exception;
+            $error = operation_error($operation_exception, 'تعذر حفظ البيانات. قد يكون اسم المستخدم مستخدمًا لحساب آخر.');
         }
     }
     $user['is_active'] = $active==='1' ? 1 : 0;
@@ -51,8 +56,8 @@ require __DIR__.'/../includes/header.php';
 <label>اسم المستخدم<input name="username" maxlength="80" autocomplete="off" value="<?= e($user['username']) ?>" required></label>
 <label>الصلاحية<select name="role"><?php foreach($roles as $role=>$label): ?><option value="<?= e($role) ?>"<?= $user['role']===$role ? ' selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?></select></label>
 <label>حالة الحساب<select name="is_active"><option value="1"<?= (int)$user['is_active']===1 ? ' selected' : '' ?>>فعال</option><option value="0"<?= (int)$user['is_active']===0 ? ' selected' : '' ?>>موقوف</option></select></label>
-<label>كلمة مرور جديدة<input type="password" name="password" minlength="10" maxlength="72" autocomplete="new-password"><span class="field-hint">اتركها فارغة للإبقاء على كلمة المرور الحالية.</span></label>
-<label>تأكيد كلمة المرور الجديدة<input type="password" name="password_confirmation" minlength="10" maxlength="72" autocomplete="new-password"></label>
+<label>كلمة مرور جديدة<input type="password" name="password" minlength="12" maxlength="72" autocomplete="new-password"><span class="field-hint">اتركها فارغة للإبقاء على كلمة المرور الحالية.</span></label>
+<label>تأكيد كلمة المرور الجديدة<input type="password" name="password_confirmation" minlength="12" maxlength="72" autocomplete="new-password"></label>
 <?php if ((int)$user['id']===(int)$_SESSION['user_id']): ?><p class="muted wide">هذا حسابك الحالي. يمكنك تعديل بياناته وكلمة مروره، مع إبقائه فعالًا بصلاحية الإدارة.</p><?php endif; ?>
 <div class="form-actions"><button class="btn primary">حفظ التعديلات</button><a class="btn" href="<?= BASE_URL ?>/auth/users.php">إلغاء والعودة</a></div></form></div></div>
 <?php require __DIR__.'/../includes/footer.php'; ?>

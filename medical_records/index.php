@@ -3,7 +3,7 @@ require_once __DIR__.'/../includes/functions.php'; require_role(['admin','doctor
 if ($_SERVER['REQUEST_METHOD']==='POST') {
  verify_csrf(); $s=$pdo->prepare('INSERT INTO medical_records(patient_id,doctor_id,diagnosis,treatment,prescription) VALUES(?,?,?,?,?)');
  try { $s->execute([(int)$_POST['patient_id'],(int)$_POST['doctor_id'],trim($_POST['diagnosis']),trim($_POST['treatment']),trim($_POST['prescription'])]); flash('تم حفظ السجل الطبي.'); }
- catch(PDOException $e){ flash('تعذر حفظ السجل الطبي.','danger'); } redirect('medical_records/index.php');
+ catch(PDOException $e){ $operation_exception = $e;  flash(operation_error($operation_exception, 'تعذر حفظ السجل الطبي.'),'danger'); } redirect('medical_records/index.php');
 }
 $page_title='السجلات الطبية'; require __DIR__.'/../includes/header.php';
 

@@ -4,7 +4,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
  verify_csrf();
  if (($_POST['action']??'')==='request') {
   $s=$pdo->prepare('INSERT INTO lab_requests(patient_id,doctor_id,test_id) VALUES(?,?,?)');
-  try{$s->execute([(int)$_POST['patient_id'],(int)$_POST['doctor_id'],(int)$_POST['test_id']]);flash('تم تسجيل طلب الفحص.');}catch(PDOException $e){flash('تعذر تسجيل الطلب.','danger');}
+  try{$s->execute([(int)$_POST['patient_id'],(int)$_POST['doctor_id'],(int)$_POST['test_id']]);flash('تم تسجيل طلب الفحص.');}catch(PDOException $e){ $operation_exception = $e; flash(operation_error($operation_exception, 'تعذر تسجيل الطلب.'),'danger');}
  } else {
   $s=$pdo->prepare("UPDATE lab_requests SET result=?,status='completed' WHERE id=?");
   $s->execute([trim($_POST['result']), (int)$_POST['request_id']]); flash('تم حفظ نتيجة الفحص.');

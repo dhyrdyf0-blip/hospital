@@ -1,0 +1,11 @@
+Options -Indexes
+<FilesMatch "\.(sql|jsonl|log)$">
+    Require all denied
+</FilesMatch>
+ErrorDocument 400 /shifa_hospital/errors/index.php?code=400
+ErrorDocument 401 /shifa_hospital/errors/index.php?code=401
+ErrorDocument 403 /shifa_hospital/errors/index.php?code=403
+ErrorDocument 404 /shifa_hospital/errors/index.php?code=404
+ErrorDocument 405 /shifa_hospital/errors/index.php?code=405
+ErrorDocument 500 /shifa_hospital/errors/index.php?code=500
+ErrorDocument 503 /shifa_hospital/errors/index.php?code=503

@@ -8,7 +8,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
  try {
   $stmt=$pdo->prepare("INSERT INTO departments (name,description) VALUES (?,?)");
   $stmt->execute($vals); flash('تمت إضافة السجل بنجاح.');
- } catch(PDOException $e) { flash('تعذر حفظ السجل. راجعي البيانات المدخلة.','danger'); }
+ } catch(PDOException $e) { $operation_exception = $e;  flash(operation_error($operation_exception, 'تعذر حفظ السجل. راجعي البيانات المدخلة.'),'danger'); }
  redirect('departments/index.php');
 }
 $page_title='إدارة الأقسام'; require __DIR__.'/../includes/header.php';

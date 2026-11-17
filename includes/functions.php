@@ -1,29 +1,35 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/tables.php';
+require_once __DIR__ . '/authentication.php';
 function e($value): string { return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function redirect(string $path): never { header('Location: '.BASE_URL.'/'.$path); exit; }
 function logged_in(): bool { return isset($_SESSION['user_id']); }
 function require_login(): void {
     global $pdo;
     if (!logged_in()) redirect('auth/login.php');
-    static $checked_id = null;
-    static $account = null;
-    $id = (int)$_SESSION['user_id'];
-    if ($checked_id !== $id) {
-        $statement = $pdo->prepare('SELECT id,full_name,role,is_active FROM users WHERE id=?');
-        $statement->execute([$id]);
-        $account = $statement->fetch();
-        $checked_id = $id;
-    }
-    if (!$account || !(int)$account['is_active']) {
-        $_SESSION = [];
-        session_regenerate_id(true);
-        flash('الحساب غير مفعل. يرجى مراجعة مسؤول النظام.', 'danger');
+    if (time() - (int)($_SESSION['last_activity'] ?? 0) >= 1800) {
+        reset_authentication();
+        flash('انتهت الجلسة بعد 30 دقيقة من عدم النشاط. سجّل الدخول مجددًا.', 'danger');
         redirect('auth/login.php');
     }
+    $statement = $pdo->prepare('SELECT id,full_name,username,password,role,is_active,must_change_password FROM users WHERE id=?');
+    $statement->execute([(int)$_SESSION['user_id']]);
+    $account = $statement->fetch();
+    if (!$account || !(int)$account['is_active'] || !hash_equals($_SESSION['credential_version'] ?? '', hash('sha256', $account['password']))) {
+        reset_authentication();
+        flash('الحساب أو بيانات الدخول تغيرت. يرجى تسجيل الدخول مجددًا.', 'danger');
+        redirect('auth/login.php');
+    }
+    $_SESSION['last_activity'] = time();
     $_SESSION['name'] = $account['full_name'];
     $_SESSION['role'] = $account['role'];
+    if (time() - (int)($_SESSION['rotated_at'] ?? 0) >= 900) {
+        session_regenerate_id(true);
+        $_SESSION['rotated_at'] = time();
+    }
+    if ((int)$account['must_change_password'] && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') !== realpath(__DIR__.'/../auth/change-password.php')) redirect('auth/change-password.php');
+    header('Cache-Control: no-store');
 }
 function require_role(array $roles): void {
     require_login();
@@ -35,7 +41,7 @@ function csrf_token(): string {
 }
 function verify_csrf(): void {
     if ($_SERVER['REQUEST_METHOD'] === 'POST' &&
-        !hash_equals($_SESSION['csrf'] ?? '', $_POST['csrf'] ?? '')) {
+        (!is_string($_POST['csrf'] ?? null) || empty($_SESSION['csrf']) || !hash_equals($_SESSION['csrf'], $_POST['csrf']))) {
         render_error(419, 'انتهت صلاحية الطلب', 'أعد تحميل الصفحة ثم حاول إرسال البيانات مجددًا.');
     }
 }

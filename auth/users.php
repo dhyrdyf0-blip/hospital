@@ -2,14 +2,16 @@
 require_once __DIR__.'/../includes/functions.php'; require_role(['admin']);
 if ($_SERVER['REQUEST_METHOD']==='POST') {
     verify_csrf();
-    $name=trim($_POST['full_name']??''); $username=trim($_POST['username']??''); $pass=$_POST['password']??''; $role=$_POST['role']??'reception';
+    $input = static fn($key)=>is_string($_POST[$key] ?? null) ? $_POST[$key] : '';
+    $name=trim($input('full_name')); $username=trim($input('username')); $pass=$input('password'); $role=$input('role');
+    $policy = password_policy_error($pass);
     $roles=['admin','doctor','reception','pharmacist','accountant','lab'];
-    if ($name && $username && strlen($pass)>=10 && in_array($role,$roles,true)) {
+    if ($name && $username && $policy === '' && in_array($role,$roles,true)) {
         try {
             $s=$pdo->prepare('INSERT INTO users(full_name,username,password,role) VALUES(?,?,?,?)');
             $s->execute([$name,$username,password_hash($pass,PASSWORD_DEFAULT),$role]); flash('تم إنشاء المستخدم بنجاح.');
-        } catch(PDOException $e) { flash('تعذر إنشاء المستخدم. قد يكون اسم المستخدم مستخدماً.','danger'); }
-    } else flash('تحققي من البيانات، وكلمة المرور يجب أن تكون 10 أحرف على الأقل.','danger');
+        } catch(PDOException $e) { $operation_exception = $e;  flash(operation_error($operation_exception, 'تعذر إنشاء المستخدم. قد يكون اسم المستخدم مستخدماً.'),'danger'); }
+    } else flash($policy ?: 'تحقق من الاسم واسم المستخدم والصلاحية.','danger');
     redirect('auth/users.php');
 }
 $page_title='إدارة المستخدمين'; require __DIR__.'/../includes/header.php';

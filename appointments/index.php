@@ -6,7 +6,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
  try {
   $s=$pdo->prepare("INSERT INTO appointments(patient_id,doctor_id,appointment_date,appointment_time,notes) VALUES(?,?,?,?,?)");
   $s->execute([$patient,$doctor,$date,$time,$notes]); flash('تم حجز الموعد.');
- } catch(PDOException $e) { flash('تعذر حجز الموعد. تأكدي من البيانات أو أن الفترة غير محجوزة للطبيب.','danger'); }
+ } catch(PDOException $e) { $operation_exception = $e;  flash(operation_error($operation_exception, 'تعذر حجز الموعد. تأكدي من البيانات أو أن الفترة غير محجوزة للطبيب.'),'danger'); }
  redirect('appointments/index.php');
 }
 $page_title='المواعيد'; require __DIR__.'/../includes/header.php';

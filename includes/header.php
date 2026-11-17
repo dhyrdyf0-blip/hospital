@@ -13,6 +13,7 @@
 </header>
 <div class="layout menu-closed"><aside class="sidebar" id="main-navigation" aria-label="القائمة الرئيسية" inert><div class="account-menu" aria-label="حساب المستخدم">
 <div class="account-name"><svg class="account-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span><?= e($_SESSION['name'] ?? '') ?></span></div>
+<a href="<?= BASE_URL ?>/auth/change-password.php">تغيير كلمة المرور</a>
 <a class="logout" href="<?= BASE_URL ?>/auth/logout.php"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M9 12h9"/></svg><span>تسجيل الخروج</span></a></div><nav class="sidebar-links">
 <a href="<?= BASE_URL ?>/dashboard/index.php"<?= $current_page === 'dashboard' ? ' aria-current="page"' : '' ?>><svg class="nav-icon" aria-hidden="true"><use href="<?= BASE_URL ?>/assets/brand/navigation.svg#dashboard"></use></svg><span>لوحة التحكم</span></a>
 <a href="<?= BASE_URL ?>/patients/index.php"<?= $current_page === 'patients' ? ' aria-current="page"' : '' ?>><svg class="nav-icon" aria-hidden="true"><use href="<?= BASE_URL ?>/assets/brand/navigation.svg#patients"></use></svg><span>المرضى</span></a>
@@ -26,4 +27,4 @@
 <a href="<?= BASE_URL ?>/billing/index.php"<?= $current_page === 'billing' ? ' aria-current="page"' : '' ?>><svg class="nav-icon" aria-hidden="true"><use href="<?= BASE_URL ?>/assets/brand/navigation.svg#billing"></use></svg><span>الفواتير</span></a>
 <a href="<?= BASE_URL ?>/reports/index.php"<?= $current_page === 'reports' ? ' aria-current="page"' : '' ?>><svg class="nav-icon" aria-hidden="true"><use href="<?= BASE_URL ?>/assets/brand/navigation.svg#reports"></use></svg><span>التقارير</span></a>
 <?php if (($_SESSION['role'] ?? '')==='admin'): ?><a href="<?= BASE_URL ?>/auth/users.php"<?= $current_page === 'auth' ? ' aria-current="page"' : '' ?>><svg class="nav-icon" aria-hidden="true"><use href="<?= BASE_URL ?>/assets/brand/navigation.svg#auth"></use></svg><span>المستخدمون</span></a><?php endif; ?>
-</nav></aside><main class="content"><?php show_flash(); ?>
+<?php if (($_SESSION['role'] ?? '')==='admin'): ?><a href="<?= BASE_URL ?>/auth/errors.php"><span>سجل الأخطاء</span></a><?php endif; ?></nav></aside><main class="content"><?php show_flash(); ?>

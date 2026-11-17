@@ -14,7 +14,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
  try {
   $stmt=$pdo->prepare("INSERT INTO patients (patient_number,full_name,gender,birth_date,phone,address,blood_type,emergency_contact) VALUES (?,?,?,?,?,?,?,?)");
   $stmt->execute($vals); flash('تمت إضافة السجل بنجاح.');
- } catch(PDOException $e) { flash('تعذر حفظ السجل. راجعي البيانات المدخلة.','danger'); }
+ } catch(PDOException $e) { $operation_exception = $e;  flash(operation_error($operation_exception, 'تعذر حفظ السجل. راجعي البيانات المدخلة.'),'danger'); }
  redirect('patients/index.php');
 }
 $page_title='إدارة المرضى'; require __DIR__.'/../includes/header.php';

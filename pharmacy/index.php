@@ -2,7 +2,7 @@
 require_once __DIR__.'/../includes/functions.php'; require_role(['admin','pharmacist']);
 if ($_SERVER['REQUEST_METHOD']==='POST') {
  verify_csrf(); $s=$pdo->prepare('INSERT INTO medicines(name,category,quantity,unit_price,expiry_date) VALUES(?,?,?,?,?)');
- try{$s->execute([trim($_POST['name']),trim($_POST['category']),max(0,(int)$_POST['quantity']),(float)$_POST['unit_price'],$_POST['expiry_date']?:null]);flash('تمت إضافة الدواء للمخزون.');}catch(PDOException $e){flash('تعذر الحفظ.','danger');} redirect('pharmacy/index.php');
+ try{$s->execute([trim($_POST['name']),trim($_POST['category']),max(0,(int)$_POST['quantity']),(float)$_POST['unit_price'],$_POST['expiry_date']?:null]);flash('تمت إضافة الدواء للمخزون.');}catch(PDOException $e){ $operation_exception = $e; flash(operation_error($operation_exception, 'تعذر الحفظ.'),'danger');} redirect('pharmacy/index.php');
 }
 $page_title='الصيدلية'; require __DIR__.'/../includes/header.php'; $pharmacy_table=paginate_table($pdo, 'SELECT * FROM medicines', ['name'=>'الدواء','category'=>'التصنيف','quantity'=>'الكمية','unit_price'=>'سعر الوحدة','expiry_date'=>'الانتهاء'], 'pharmacy', 'المخزون', ['name'=>'asc','id'=>'asc']);
 $rows=$pharmacy_table['rows'];

@@ -1,0 +1,58 @@
+<?php
+declare(strict_types=1);
+function initialize_schema(PDO $pdo): void {
+    if ($pdo->query("SHOW TABLES LIKE 'app_migrations'")->fetchColumn()) {
+        if ($pdo->query("SELECT version FROM app_migrations WHERE version=1")->fetchColumn()) return;
+    }
+    $lock = 'hospital_setup_'.substr(hash('sha256', DB_NAME), 0, 40);
+    $statement = $pdo->prepare('SELECT GET_LOCK(?, 30)');
+    $statement->execute([$lock]);
+    if ((int)$statement->fetchColumn() !== 1) throw new RuntimeException('Database setup lock unavailable.');
+    try {
+        $pdo->exec('CREATE TABLE IF NOT EXISTS app_migrations (version INT PRIMARY KEY, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB');
+        if ($pdo->query('SELECT version FROM app_migrations WHERE version=1')->fetchColumn()) return;
+        foreach (explode(';', file_get_contents(__DIR__.'/schema.sql')) as $sql) {
+            if (trim($sql) !== '') $pdo->exec($sql);
+        }
+        $pdo->beginTransaction();
+        // Seed only empty baseline tables, never replace existing records or passwords.
+        foreach (explode(';', file_get_contents(__DIR__.'/seed.sql')) as $sql) {
+            if (preg_match('/INSERT INTO (departments|lab_tests|rooms)\b/', $sql, $match) && (int)$pdo->query('SELECT COUNT(*) FROM '.$match[1])->fetchColumn() === 0) $pdo->exec($sql);
+        }
+        $statement = $pdo->prepare('SELECT id FROM users WHERE username=?');
+        $statement->execute(['admin']);
+        if (!$statement->fetchColumn()) {
+            $pdo->prepare('INSERT INTO users(full_name,username,password,role) VALUES(?,?,?,?)')->execute(['مدير النظام','admin',password_hash('Admin@123', PASSWORD_DEFAULT),'admin']);
+        }
+        $pdo->exec('INSERT INTO app_migrations(version) VALUES(1)');
+        $pdo->commit();
+    } finally {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$lock]);
+    }
+}
+
+function initialize_database(PDO $pdo): void {
+    initialize_schema($pdo);
+    if ($pdo->query('SELECT version FROM app_migrations WHERE version=2')->fetchColumn()) return;
+    $lock = 'hospital_auth_'.substr(hash('sha256', DB_NAME), 0, 40);
+    $statement = $pdo->prepare('SELECT GET_LOCK(?, 30)');
+    $statement->execute([$lock]);
+    if ((int)$statement->fetchColumn() !== 1) throw new RuntimeException('Authentication migration lock unavailable.');
+    try {
+        if ($pdo->query('SELECT version FROM app_migrations WHERE version=2')->fetchColumn()) return;
+        $column = $pdo->query("SHOW COLUMNS FROM users LIKE 'must_change_password'")->fetch();
+        if (!$column) $pdo->exec('ALTER TABLE users ADD COLUMN must_change_password TINYINT(1) NOT NULL DEFAULT 0');
+        $pdo->exec('CREATE TABLE IF NOT EXISTS login_limits (bucket CHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY, failures INT NOT NULL DEFAULT 0, window_start BIGINT NOT NULL, blocked_until BIGINT NOT NULL DEFAULT 0, updated_at BIGINT NOT NULL, INDEX(updated_at)) ENGINE=InnoDB');
+        $pdo->beginTransaction();
+        $admin = $pdo->query("SELECT id,password FROM users WHERE username='admin'")->fetch();
+        if ($admin && password_verify('Admin@123', $admin['password'])) {
+            $pdo->prepare('UPDATE users SET must_change_password=1 WHERE id=?')->execute([$admin['id']]);
+        }
+        $pdo->exec('INSERT INTO app_migrations(version) VALUES(2)');
+        $pdo->commit();
+    } finally {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$lock]);
+    }
+}
