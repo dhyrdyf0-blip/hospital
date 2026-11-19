@@ -105,3 +105,7 @@ function render_error(int $code, string $title, string $message): never {
     require __DIR__.'/error.php';
     exit;
 }
+
+function render_record_edit_link(string $module, int $id): void {
+    echo '<a class="btn small record-action" href="'.e(BASE_URL.'/'.$module.'/edit.php?id='.$id).'" aria-label="تعديل السجل رقم '.$id.'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15z"/></svg><span>تعديل</span></a>';
+}
