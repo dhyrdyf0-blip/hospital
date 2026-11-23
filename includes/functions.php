@@ -109,3 +109,15 @@ function render_error(int $code, string $title, string $message): never {
 function render_record_edit_link(string $module, int $id): void {
     echo '<a class="btn small record-action" href="'.e(BASE_URL.'/'.$module.'/edit.php?id='.$id).'" aria-label="تعديل السجل رقم '.$id.'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15z"/></svg><span>تعديل</span></a>';
 }
+
+function render_record_delete_link(string $module, int $id): void {
+    if (($_SESSION['role'] ?? '')!=='admin' || ($module==='auth' && $id===(int)$_SESSION['user_id'])) return;
+    echo '<a class="btn small danger-outline record-action" href="'.e(BASE_URL.'/'.$module.'/delete.php?id='.$id).'" aria-label="حذف السجل رقم '.$id.'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg><span>حذف</span></a>';
+}
+
+function render_record_actions(string $module, int $id): void {
+    echo '<div class="row-actions">';
+    render_record_edit_link($module, $id);
+    render_record_delete_link($module, $id);
+    echo '</div>';
+}
