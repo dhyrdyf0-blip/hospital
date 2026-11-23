@@ -1,22 +1,8 @@
 <?php
 require_once __DIR__.'/../includes/functions.php'; require_role(['admin','reception']);
-if ($_SERVER['REQUEST_METHOD']==='POST') {
- verify_csrf();
- $vals=[];
- $vals[] = trim((string)($_POST['department_id'] ?? ''));
- $vals[] = trim((string)($_POST['full_name'] ?? ''));
- $vals[] = trim((string)($_POST['specialization'] ?? ''));
- $vals[] = trim((string)($_POST['phone'] ?? ''));
- $vals[] = trim((string)($_POST['email'] ?? ''));
- $vals[] = trim((string)($_POST['consultation_fee'] ?? ''));
- try {
-  $stmt=$pdo->prepare("INSERT INTO doctors (department_id,full_name,specialization,phone,email,consultation_fee) VALUES (?,?,?,?,?,?)");
-  $stmt->execute($vals); flash('تمت إضافة السجل بنجاح.');
- } catch(PDOException $e) { $operation_exception = $e;  flash(operation_error($operation_exception, 'تعذر حفظ السجل. راجعي البيانات المدخلة.'),'danger'); }
- redirect('doctors/index.php');
-}
+if ($_SERVER['REQUEST_METHOD']==='POST') handle_record_creation('doctors');
 $page_title='إدارة الأطباء'; require __DIR__.'/../includes/header.php';
-$doctors_table=paginate_table($pdo, "SELECT * FROM doctors", ['id'=>'#','department_id'=>'رقم القسم','full_name'=>'اسم الطبيب','specialization'=>'التخصص','phone'=>'الهاتف','email'=>'البريد الإلكتروني','consultation_fee'=>'رسوم المعاينة','__actions'=>'الإجراءات'], 'doctors', 'الفريق الطبي', ['id'=>'desc']);
+$doctors_table=paginate_table($pdo, "SELECT * FROM active_doctors", ['id'=>'#','department_id'=>'رقم القسم','full_name'=>'اسم الطبيب','specialization'=>'التخصص','phone'=>'الهاتف','email'=>'البريد الإلكتروني','consultation_fee'=>'رسوم المعاينة','__actions'=>'الإجراءات'], 'doctors', 'الفريق الطبي', ['id'=>'desc']);
 $rows=$doctors_table['rows'];
 ?>
 <?php render_page_heading('إدارة الأطباء', 'بيانات الفريق الطبي وتخصصاته ورسوم المعاينة.', 'doctors', ['label'=>'إضافة طبيب', 'path'=>'doctors/create.php']); ?>

@@ -1,16 +1,25 @@
 <?php
 require_once __DIR__.'/../includes/functions.php'; require_role(['admin','accountant','reception']);
 if ($_SERVER['REQUEST_METHOD']==='POST') {
- verify_csrf();
- if(($_POST['action']??'')==='invoice') {
-  $s=$pdo->prepare('INSERT INTO invoices(patient_id,total_amount) VALUES(?,?)');
-  try{$s->execute([(int)$_POST['patient_id'],(float)$_POST['total_amount']]);flash('تم إنشاء الفاتورة.');}catch(PDOException $e){ $operation_exception = $e; flash(operation_error($operation_exception, 'تعذر إنشاء الفاتورة.'),'danger');}
- } else {
-  try{$pdo->beginTransaction();$id=(int)$_POST['invoice_id'];$amount=(float)$_POST['amount'];if($amount<=0)throw new Exception();$s=$pdo->prepare('SELECT total_amount,paid_amount FROM invoices WHERE id=? FOR UPDATE');$s->execute([$id]);$inv=$s->fetch();if(!$inv||$amount>((float)$inv['total_amount']-(float)$inv['paid_amount']))throw new Exception();$pdo->prepare('INSERT INTO payments(invoice_id,amount,payment_method) VALUES(?,?,?)')->execute([$id,$amount,$_POST['payment_method']]);$paid=(float)$inv['paid_amount']+$amount;$status=$paid >= (float)$inv['total_amount']?'paid':'partial';$pdo->prepare('UPDATE invoices SET paid_amount=?,status=? WHERE id=?')->execute([$paid,$status,$id]);$pdo->commit();flash('تم تسجيل الدفعة.');}catch(Throwable $e){ $operation_exception = $e; if($pdo->inTransaction())$pdo->rollBack();flash(operation_error($operation_exception, 'تعذر تسجيل الدفعة. تحققي من المبلغ ورقم الفاتورة.'),'danger');}
- }
- redirect('billing/index.php');
+    verify_csrf();
+    if (($_POST['action']??'')==='invoice') handle_record_creation('billing');
+    if (($_POST['action']??'')!=='payment') render_error(400,'عملية غير صالحة','استخدم النموذج المخصص.');
+    $id=filter_var($_POST['invoice_id']??'',FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+    if(!$id) render_error(400,'فاتورة غير صالحة','اختر فاتورة صحيحة.');
+    $fields=['amount'=>['مبلغ الدفعة','money'],'payment_method'=>['طريقة الدفع','enum',['cash'=>'نقدًا','card'=>'بطاقة','transfer'=>'تحويل']]];
+    try {
+        $values=validate_form_fields($pdo,$fields,$_POST);
+        $amount=form_money_cents($values['amount']);if($amount<=0)throw new DomainException('مبلغ الدفعة يجب أن يكون أكبر من صفر.');
+        $pdo->beginTransaction();$s=$pdo->prepare('SELECT total_amount,paid_amount FROM active_invoices WHERE id=? FOR UPDATE');$s->execute([$id]);$invoice=$s->fetch();
+        if(!$invoice)throw new DomainException('الفاتورة لم تعد متاحة.');
+        $paid=form_money_cents($invoice['paid_amount'])+$amount;$total=form_money_cents($invoice['total_amount']);
+        if($paid>$total)throw new DomainException('مبلغ الدفعة أكبر من المبلغ المتبقي.');
+        $pdo->prepare('INSERT INTO payments(invoice_id,amount,payment_method) VALUES(?,?,?)')->execute([$id,$values['amount'],$values['payment_method']]);
+        $pdo->prepare('UPDATE invoices SET paid_amount=?,status=? WHERE id=?')->execute([sprintf('%d.%02d',intdiv($paid,100),$paid%100),$paid===$total?'paid':'partial',$id]);
+        $pdo->commit();flash('تم تسجيل الدفعة.');redirect('billing/index.php');
+    } catch(Throwable $e) {if($pdo->inTransaction())$pdo->rollBack();preserve_form_failure('billing/payment.php?id='.$id,$fields,$e instanceof DomainException?$e->getMessage():operation_error($e,'تعذر تسجيل الدفعة.'));}
 }
-$page_title='الفواتير والمدفوعات';require __DIR__.'/../includes/header.php';$billing_table=paginate_table($pdo, 'SELECT i.*,i.total_amount-i.paid_amount remaining,p.full_name patient FROM invoices i JOIN patients p ON p.id=i.patient_id', ['id'=>'#','patient'=>'المريض','total_amount'=>'الإجمالي','paid_amount'=>'المدفوع','remaining'=>'المتبقي','status'=>'الحالة','__actions'=>'الإجراءات'], 'billing', 'الفواتير', ['id'=>'desc']);
+$page_title='الفواتير والمدفوعات';require __DIR__.'/../includes/header.php';$billing_table=paginate_table($pdo, 'SELECT i.*,i.total_amount-i.paid_amount remaining,p.full_name patient FROM active_invoices i JOIN active_patients p ON p.id=i.patient_id', ['id'=>'#','patient'=>'المريض','total_amount'=>'الإجمالي','paid_amount'=>'المدفوع','remaining'=>'المتبقي','status'=>'الحالة','__actions'=>'الإجراءات'], 'billing', 'الفواتير', ['id'=>'desc']);
 $rows=$billing_table['rows'];
 ?>
 <?php render_page_heading('الفواتير والمدفوعات', 'إنشاء الفواتير وتسجيل الدفعات ومتابعة المستحقات.', 'billing', ['label'=>'إنشاء فاتورة', 'path'=>'billing/create.php']); ?>

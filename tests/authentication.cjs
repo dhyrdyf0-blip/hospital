@@ -26,6 +26,7 @@ const pause = ms=>new Promise(resolve=>setTimeout(resolve,ms));
    let output='';worker.stdout.on('data',data=>output+=data);worker.stderr.on('data',data=>output+=data);
    worker.on('error',reject);worker.on('exit',code=>code===0?resolve(output):reject(new Error(output)));
   })));
+  assert(concurrent.every(value=>['failed','blocked'].includes(value)), 'Unexpected worker response: '+JSON.stringify(concurrent));
   assert.equal(concurrent.filter(value=>value==='failed').length,4,'Exactly four pre-threshold failures across concurrent workers');
   assert.equal(concurrent.filter(value=>value==='blocked').length,4,'The fifth failure and later workers are blocked');
   sql('DELETE FROM login_limits');
@@ -97,7 +98,7 @@ const pause = ms=>new Promise(resolve=>setTimeout(resolve,ms));
   assert.equal((await login(other,'admin',newPassword)).status(),429,'IP limit blocks attempts to other accounts');
   sql('DELETE FROM login_limits');
   // Required existing suites execute against this same isolated server using the changed password.
-  for(const suite of ['user-management.cjs','record-editing.cjs','record-deletion.cjs','visual-identity.cjs','error-pages.cjs']) {
+  for(const suite of ['user-management.cjs','record-editing.cjs','record-deletion.cjs','visual-identity.cjs','error-pages.cjs','data-management.cjs']) {
    await new Promise((resolve,reject)=>{
     const child=spawn(process.execPath,[path.join(__dirname,suite)],{cwd:root,env:{...environment,SHIFA_BASE_URL:base,SHIFA_TEST_PASSWORD:newPassword,SHIFA_TEST_WRITES:'1'},stdio:['ignore','pipe','pipe']});
     let output='';child.stdout.on('data',data=>output+=data);child.stderr.on('data',data=>output+=data);

@@ -1,18 +1,8 @@
 <?php
 require_once __DIR__.'/../includes/functions.php'; require_role(['admin']);
-if ($_SERVER['REQUEST_METHOD']==='POST') {
- verify_csrf();
- $vals=[];
- $vals[] = trim((string)($_POST['name'] ?? ''));
- $vals[] = trim((string)($_POST['description'] ?? ''));
- try {
-  $stmt=$pdo->prepare("INSERT INTO departments (name,description) VALUES (?,?)");
-  $stmt->execute($vals); flash('تمت إضافة السجل بنجاح.');
- } catch(PDOException $e) { $operation_exception = $e;  flash(operation_error($operation_exception, 'تعذر حفظ السجل. راجعي البيانات المدخلة.'),'danger'); }
- redirect('departments/index.php');
-}
+if ($_SERVER['REQUEST_METHOD']==='POST') handle_record_creation('departments');
 $page_title='إدارة الأقسام'; require __DIR__.'/../includes/header.php';
-$departments_table=paginate_table($pdo, "SELECT * FROM departments", ['id'=>'#','name'=>'اسم القسم','description'=>'الوصف','created_at'=>'تاريخ الإضافة','__actions'=>'الإجراءات'], 'departments', 'الأقسام', ['id'=>'desc']);
+$departments_table=paginate_table($pdo, "SELECT * FROM active_departments", ['id'=>'#','name'=>'اسم القسم','description'=>'الوصف','created_at'=>'تاريخ الإضافة','__actions'=>'الإجراءات'], 'departments', 'الأقسام', ['id'=>'desc']);
 $rows=$departments_table['rows'];
 ?>
 <?php render_page_heading('إدارة الأقسام', 'تنظيم أقسام المستشفى وبياناتها التعريفية.', 'departments', ['label'=>'إضافة قسم', 'path'=>'departments/create.php']); ?>

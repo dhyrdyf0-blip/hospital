@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/tables.php';
 require_once __DIR__ . '/authentication.php';
+require_once __DIR__ . '/forms.php';
 function e($value): string { return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function redirect(string $path): never { header('Location: '.BASE_URL.'/'.$path); exit; }
 function logged_in(): bool { return isset($_SESSION['user_id']); }
@@ -13,14 +14,15 @@ function require_login(): void {
         flash('انتهت الجلسة بعد 30 دقيقة من عدم النشاط. سجّل الدخول مجددًا.', 'danger');
         redirect('auth/login.php');
     }
-    $statement = $pdo->prepare('SELECT id,full_name,username,password,role,is_active,must_change_password FROM users WHERE id=?');
+    $statement = $pdo->prepare('SELECT id,full_name,username,password,role,is_active,must_change_password FROM active_users WHERE id=?');
     $statement->execute([(int)$_SESSION['user_id']]);
     $account = $statement->fetch();
-    if (!$account || !(int)$account['is_active'] || !hash_equals($_SESSION['credential_version'] ?? '', hash('sha256', $account['password']))) {
+    if (($_SESSION['security_epoch'] ?? '')!==security_epoch($pdo) || !$account || !(int)$account['is_active'] || !hash_equals($_SESSION['credential_version'] ?? '', hash('sha256', $account['password']))) {
         reset_authentication();
         flash('الحساب أو بيانات الدخول تغيرت. يرجى تسجيل الدخول مجددًا.', 'danger');
         redirect('auth/login.php');
     }
+    $pdo->prepare('SET @app_actor_id=?,@app_actor_name=?')->execute([$account['id'],$account['full_name']]);
     $_SESSION['last_activity'] = time();
     $_SESSION['name'] = $account['full_name'];
     $_SESSION['role'] = $account['role'];
@@ -112,7 +114,7 @@ function render_record_edit_link(string $module, int $id): void {
 
 function render_record_delete_link(string $module, int $id): void {
     if (($_SESSION['role'] ?? '')!=='admin' || ($module==='auth' && $id===(int)$_SESSION['user_id'])) return;
-    echo '<a class="btn small danger-outline record-action" href="'.e(BASE_URL.'/'.$module.'/delete.php?id='.$id).'" aria-label="حذف السجل رقم '.$id.'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg><span>حذف</span></a>';
+    echo '<a class="btn small danger-outline record-action" href="'.e(BASE_URL.'/'.$module.'/delete.php?id='.$id).'" aria-label="أرشفة السجل رقم '.$id.'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 3h18v5H3zM5 8v13h14V8M10 12h4"/></svg><span>أرشفة</span></a>';
 }
 
 function render_record_actions(string $module, int $id): void {

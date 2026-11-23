@@ -1,4 +1,3 @@
-document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('form[method="post"]').forEach(form=>{form.addEventListener('submit',()=>{const b=form.querySelector('button[type="submit"],button:not([type])');if(b){b.dataset.original=b.textContent;b.textContent='جارٍ الحفظ...';b.disabled=true;}});});});
 document.addEventListener('DOMContentLoaded', () => {
     const toggle = document.querySelector('.menu-toggle');
     const layout = document.querySelector('.layout');
@@ -73,5 +72,34 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
         });
+    });
+});
+
+// Drafts remain in the current DOM only; never put form data in browser storage.
+document.addEventListener('DOMContentLoaded', () => {
+    const snapshot = form => JSON.stringify([...new FormData(form)]
+        .filter(([name]) => name !== 'csrf')
+        .map(([name,value]) => [name, typeof value === 'string' ? value : value.name]));
+    const tracked = [...document.querySelectorAll('form.form-grid, form.password-card')]
+        .map(form => ({form, initial: snapshot(form), submitting: false}));
+    document.querySelectorAll('form[method="post"]').forEach(form => {
+        form.addEventListener('submit', event => {
+            if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
+                event.preventDefault();
+                return;
+            }
+            if (event.defaultPrevented) return;
+            const state = tracked.find(item => item.form === form);
+            if (state) state.submitting = true;
+            // Downloads keep the page open, so their button must remain usable.
+            if (form.elements.namedItem('action')?.value === 'download') return;
+            const button = event.submitter || form.querySelector('button[type="submit"],button:not([type])');
+            if (button) { button.textContent = 'جارٍ التنفيذ...'; button.disabled = true; }
+        });
+    });
+    window.addEventListener('beforeunload', event => {
+        if (tracked.some(state => !state.submitting && snapshot(state.form) !== state.initial)) {
+            event.preventDefault(); event.returnValue = '';
+        }
     });
 });

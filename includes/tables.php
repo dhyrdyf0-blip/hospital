@@ -61,7 +61,7 @@ function paginate_table(PDO $pdo, string $sql, array $columns, string $prefix, s
 }
 
 function table_query_state(): array {
-    return array_filter($_GET, fn($value, $key)=>is_string($value) && (bool)preg_match('/^[a-z]+_(q|sort|dir|size|page)$/', $key), ARRAY_FILTER_USE_BOTH);
+    return array_filter($_GET, fn($value, $key)=>is_string($value) && ($key==='module' || (bool)preg_match('/^[a-z]+_(q|sort|dir|size|page)$/', $key)), ARRAY_FILTER_USE_BOTH);
 }
 
 function table_url(array $table, array $changes): string {

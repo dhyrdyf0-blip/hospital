@@ -8,7 +8,7 @@ function check(bool $condition, string $message): void {
     if (!$condition) throw new RuntimeException($message);
 }
 try {
-    check((int)$pdo->query('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()')->fetchColumn()===15, 'Expected complete schema.');
+    check((int)$pdo->query('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type="BASE TABLE"')->fetchColumn()===17, 'Expected complete schema.');
     $user = $pdo->query("SELECT * FROM users WHERE username='admin'")->fetch();
     check($user['role']==='admin' && password_verify('Admin@123', $user['password']), 'Initial administrator credentials.');
     $hash = password_hash('Changed!Password123', PASSWORD_DEFAULT);

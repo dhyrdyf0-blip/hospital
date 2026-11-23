@@ -21,6 +21,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             $_SESSION['user_id'] = $user['id'];
             $_SESSION['name'] = $user['full_name'];
             $_SESSION['role'] = $user['role'];
+            $_SESSION['security_epoch'] = security_epoch($pdo);
             $_SESSION['credential_version'] = hash('sha256', $user['password']);
             $_SESSION['last_activity'] = $_SESSION['rotated_at'] = time();
             redirect((int)$user['must_change_password'] ? 'auth/change-password.php' : 'dashboard/index.php');

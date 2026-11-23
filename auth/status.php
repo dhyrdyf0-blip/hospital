@@ -2,7 +2,7 @@
 require_once __DIR__.'/../includes/functions.php';
 require_role(['admin']);
 $id = filter_var($_GET['id'] ?? '', FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]);
-$statement = $pdo->prepare('SELECT id,full_name,username,role,is_active FROM users WHERE id=?');
+$statement = $pdo->prepare('SELECT id,full_name,username,role,is_active FROM active_users WHERE id=?');
 $statement->execute([$id ?: 0]);
 $user = $statement->fetch();
 if (!$user) render_error(404, 'المستخدم غير موجود', 'تحقق من الحساب ثم عد إلى قائمة المستخدمين.');

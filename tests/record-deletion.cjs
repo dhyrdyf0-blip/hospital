@@ -5,7 +5,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 assert.equal(process.env.SHIFA_TEST_WRITES,'1');
 assert(/^hospital_auth_test_[a-f0-9]+$/.test(process.env.DB_NAME||''));
 const db=(code,...args)=>JSON.parse(execFileSync(process.env.SHIFA_PHP||'php',['-r','require "config/database.php"; '+code,...args],{cwd:require('node:path').resolve(__dirname,'..'),encoding:'utf8'}));
-const query=(sql,args=[])=>db('$s=$pdo->prepare($argv[1]);$s->execute(json_decode($argv[2],true));echo json_encode($s->fetchAll());',sql,JSON.stringify(args));
+const query=(sql,args=[])=>db('$s=$pdo->prepare($argv[1]);$s->execute(json_decode($argv[2],true));echo json_encode($s->fetchAll());',sql.replace(/\bFROM (users|departments|patients|doctors|lab_tests|medicines|rooms|appointments|medical_records|lab_requests|admissions|invoices|payments)\b/g,'FROM active_$1'),JSON.stringify(args));
 const fixtures=db(String.raw`
 function fixture(PDO $pdo,string $table,array $values): int {
  $pdo->prepare('INSERT INTO '.$table.' ('.implode(',',array_keys($values)).') VALUES ('.implode(',',array_fill(0,count($values),'?')).')')->execute(array_values($values));
@@ -66,7 +66,7 @@ const base=process.env.SHIFA_BASE_URL;
    assert.equal((await page.request.post(url,{form:{csrf:'bad'}})).status(),419);
    assert.equal(query(`SELECT id FROM ${table} WHERE id=?`,[id]).length,1,'CSRF failure cannot delete');
    assert.equal((await page.request.fetch(url,{method:'PUT'})).status(),405);
-   const deleted=await page.request.post(url,{form:{csrf},maxRedirects:0});assert.equal(deleted.status(),302,`${module}: delete succeeds`);
+   const deleted=await page.request.post(url,{form:{csrf},maxRedirects:0});assert.equal(deleted.status(),302,`${module}: archive succeeds`);
    assert.equal(query(`SELECT id FROM ${table} WHERE id=?`,[id]).length,0);
    assert.equal((await page.goto(url)).status(),404);
    assert.equal((await page.request.post(url,{form:{csrf}})).status(),404,'Repeat deletion safely rejected');
@@ -86,6 +86,6 @@ const base=process.env.SHIFA_BASE_URL;
   assert.equal((await submit('auth',activeId)).status(),302);await active.goto(`${base}/patients/index.php`);assert(active.url().endsWith('/auth/login.php'));
   assert.equal(query("SELECT COUNT(*) AS total FROM users WHERE role='admin' AND is_active=1")[0].total,1,'The original administrator remains available');
   for(const width of [320,390,1280]) {await page.setViewportSize({width,height:900});await page.goto(`${base}/billing/delete.php?id=${fixtures.paidInvoice}`);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);}
-  console.log('PASS: delete controls across all remaining modules, successful deletes, admin-only GET/POST, CSRF, confirmation/cancel, method/ID/repeat handling, linked-record protection, paid invoices, user protection/revocation and atomic room consistency.');
+  console.log('PASS: archive controls across all remaining modules, successful archives, admin-only GET/POST, CSRF, confirmation/cancel, method/ID/repeat handling, linked-record protection, paid invoices, user protection/revocation and atomic room consistency.');
  } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

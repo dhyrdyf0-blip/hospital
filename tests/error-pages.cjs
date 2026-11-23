@@ -33,14 +33,14 @@ assert(base && process.env.SHIFA_TEST_PASSWORD);
   await page.goto(`${base}/auth/errors.php`);
   assert((await page.locator('main').innerText()).includes(reference[1]));
   assert(!(await page.locator('main').innerText()).includes(name));
-  // A warning during an unexpected malformed write is caught by the global handler.
+  // Malformed input is rejected by validation while preserving a safe form response.
   const failure = await page.request.post(`${base}/patients/index.php`,{form:{csrf,'patient_number[]':'private-should-not-be-logged'}});
-  assert.equal(failure.status(),500);
+  assert.equal(failure.status(),200);
   const failureText = await failure.text();
-  assert(failureText.includes('رقم التتبع:'));
+  assert(failureText.includes('قيمة غير صالحة'));
   assert(!failureText.includes('Stack trace') && !failureText.includes('/workspace/'));
   const badCsrf = await page.request.post(`${base}/departments/index.php`,{form:{name:'no token'}});
   assert.equal(badCsrf.status(),419);
-  console.log('PASS: 10 error pages, routed 404, denied schema/reset endpoint, protected log viewer, duplicate write reason/tracking, safe log, global exception response, CSRF rejection.');
+  console.log('PASS: 10 error pages, routed 404, denied schema/reset endpoint, protected log viewer, duplicate write reason/tracking, safe log, safe invalid-input response, CSRF rejection.');
  } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

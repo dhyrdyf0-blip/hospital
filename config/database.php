@@ -13,6 +13,7 @@ try {
         $pdo->exec('USE `'.DB_NAME.'`');
     }
     initialize_database($pdo);
+    $pdo->exec('SET @app_audit_suspended=0,@app_actor_id=NULL,@app_actor_name=NULL');
 } catch (Throwable $error) {
     show_error_page(503, log_application_error($error));
 }

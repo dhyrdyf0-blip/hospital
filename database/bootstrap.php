@@ -32,7 +32,7 @@ function initialize_schema(PDO $pdo): void {
     }
 }
 
-function initialize_database(PDO $pdo): void {
+function initialize_authentication(PDO $pdo): void {
     initialize_schema($pdo);
     if ($pdo->query('SELECT version FROM app_migrations WHERE version=2')->fetchColumn()) return;
     $lock = 'hospital_auth_'.substr(hash('sha256', DB_NAME), 0, 40);
@@ -55,4 +55,10 @@ function initialize_database(PDO $pdo): void {
         if ($pdo->inTransaction()) $pdo->rollBack();
         $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$lock]);
     }
+}
+
+function initialize_database(PDO $pdo): void {
+    initialize_authentication($pdo);
+    require_once __DIR__.'/../includes/data_management.php';
+    initialize_data_management($pdo);
 }

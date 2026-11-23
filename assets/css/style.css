@@ -322,3 +322,4 @@ th[aria-sort='ascending'], th[aria-sort='descending'] { background: var(--mint);
 
 .patient-action, .record-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
 .patient-action svg, .record-action svg { width: 18px; height: 18px; flex-shrink: 0; }
+.backup-filename { overflow-wrap: anywhere; max-width: 100%; font-size: 12px; }

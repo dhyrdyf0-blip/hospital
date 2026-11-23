@@ -2,7 +2,7 @@
 require_once __DIR__.'/../includes/functions.php';
 require_login();
 $error = '';
-$statement = $pdo->prepare('SELECT password,must_change_password FROM users WHERE id=?');
+$statement = $pdo->prepare('SELECT password,must_change_password FROM active_users WHERE id=?');
 $statement->execute([$_SESSION['user_id']]);
 $account = $statement->fetch();
 if ($_SERVER['REQUEST_METHOD']==='POST') {
@@ -60,4 +60,4 @@ $page_title='تغيير كلمة المرور';
 <?php if (!(int)$account['must_change_password']): ?><a class="btn" href="<?= e(BASE_URL) ?>/dashboard/index.php">إلغاء والعودة</a><?php endif; ?>
 <a class="password-signout" href="<?= e(BASE_URL) ?>/auth/logout.php">تسجيل الخروج</a></div>
 <span class="field-hint password-session-note">بعد الحفظ، سجّل الدخول مجددًا بكلمة المرور الجديدة.</span>
-</form></main></body></html>
+</form></main><script src="<?= e(BASE_URL) ?>/assets/js/main.js?v=<?= filemtime(__DIR__.'/../assets/js/main.js') ?>"></script></body></html>

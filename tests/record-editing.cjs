@@ -23,7 +23,7 @@ $pdo->exec("UPDATE rooms SET status=CASE WHEN id IN (1,3) THEN 'occupied' ELSE '
 $pdo->prepare('INSERT INTO admissions(patient_id,room_id,admission_date) VALUES(?,1,?)')->execute([$p1,'2026-01-01']);$admission=(int)$pdo->lastInsertId();
 echo json_encode(compact('department','p1','p2','d1','d2','medicine','appointment','record','lab','invoice','admission'));
 `);
-const query=(sql,args=[])=>db('$s=$pdo->prepare($argv[1]);$s->execute(json_decode($argv[2],true));echo json_encode($s->fetchAll());',sql,JSON.stringify(args));
+const query=(sql,args=[])=>db('$s=$pdo->prepare($argv[1]);$s->execute(json_decode($argv[2],true));echo json_encode($s->fetchAll());',sql.replace(/\bFROM (users|departments|patients|doctors|lab_tests|medicines|rooms|appointments|medical_records|lab_requests|admissions|invoices|payments)\b/g,'FROM active_$1'),JSON.stringify(args));
 const base=process.env.SHIFA_BASE_URL;
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
@@ -88,7 +88,7 @@ const base=process.env.SHIFA_BASE_URL;
   };
   let token=await deleteData(fixtures.p1);assert.equal(query('SELECT id FROM patients WHERE id=?',[fixtures.p1]).length,1,'GET confirmation cannot delete');
   assert.equal((await page.request.post(`${base}/patients/delete.php?id=${fixtures.p1}`,{form:{csrf:'bad'}})).status(),419);
-  rejected=await page.request.post(`${base}/patients/delete.php?id=${fixtures.p1}`,{form:{csrf:token}});assert((await rejected.text()).includes('تعذر حذف'));
+  rejected=await page.request.post(`${base}/patients/delete.php?id=${fixtures.p1}`,{form:{csrf:token}});assert((await rejected.text()).includes('مرتبط'));
   assert.equal(query('SELECT id FROM patients WHERE id=?',[fixtures.p1]).length,1,'Related patient preserved');
   const fresh=query("INSERT INTO patients(patient_number,full_name,gender) VALUES('QA-DELETE-UNLINKED','ملف للحذف','male')");
   const deleteId=query("SELECT id FROM patients WHERE patient_number='QA-DELETE-UNLINKED'")[0].id;
@@ -106,6 +106,6 @@ const base=process.env.SHIFA_BASE_URL;
    assert.equal((await member.goto(`${base}/patients/delete.php?id=${fixtures.p1}`)).status(),403);
    await context.close();
   }
-  console.log('PASS: editing across nine modules, visible actions, persistence, invalid/missing IDs, CSRF, patient duplicate/date checks and deletion protections, slot conflicts, invoice paid totals/status, room transfer/rollback, mobile layout and role boundaries.');
+  console.log('PASS: editing across nine modules, visible actions, persistence, invalid/missing IDs, CSRF, patient duplicate/date checks and archive protections, slot conflicts, invoice paid totals/status, room transfer/rollback, mobile layout and role boundaries.');
  } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -7,7 +7,7 @@ $definition = $definitions[$edit_module];
 require_role($definition['roles']);
 $id = filter_var($_GET['id'] ?? '', FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]);
 $table = $definition['table'];
-$statement = $pdo->prepare("SELECT * FROM $table WHERE id=?");
+$statement = $pdo->prepare("SELECT * FROM active_$table WHERE id=?");
 $statement->execute([$id ?: 0]);
 $record = $statement->fetch();
 if (!$record) render_error(404, 'السجل غير موجود', 'تحقق من السجل ثم عد إلى القائمة.');
@@ -17,7 +17,7 @@ $error = '';
 $references = [];
 foreach ($fields as $field=>$spec) {
     if ($spec[1]==='reference') {
-        $references[$field] = $pdo->query('SELECT id,'.$spec[3].' AS label FROM '.$spec[2].' ORDER BY '.$spec[3].',id')->fetchAll();
+        $references[$field] = $pdo->query('SELECT id,'.$spec[3].' AS label FROM active_'.$spec[2].' ORDER BY '.$spec[3].',id')->fetchAll();
     }
 }
 function record_money_cents(string $value): int {
@@ -26,40 +26,14 @@ function record_money_cents(string $value): int {
 }
 if ($_SERVER['REQUEST_METHOD']==='POST') {
     verify_csrf();
-    $values = [];
-    foreach ($fields as $field=>$spec) {
-        if (!is_string($_POST[$field] ?? null)) { $error='تحقق من بيانات الحقل: '.$spec[0]; continue; }
-        $value = trim($_POST[$field]);
-        $record[$field] = $value;
-        $valid = true;
-        switch ($spec[1]) {
-            case 'reference':
-                $valid = preg_match('/^[1-9]\d*$/D', $value) && in_array($value, array_map('strval', array_column($references[$field], 'id')), true);
-                break;
-            case 'enum': $valid = isset($spec[2][$value]); break;
-            case 'money': $valid = (bool)preg_match('/^\d{1,8}(?:\.\d{1,2})?$/D', $value); break;
-            case 'integer': $valid = (bool)preg_match('/^\d{1,10}$/D', $value) && (int)$value<=2147483647; break;
-            case 'date':
-                $valid = $value==='' && !$spec[2];
-                if (preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value)) {
-                    $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
-                    $valid = $date && $date->format('Y-m-d')===$value && substr($value,0,4)>='1000';
-                }
-                if ($value==='') $value=null;
-                break;
-            case 'time': $valid = (bool)preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/D', $value); break;
-            default:
-                $valid = (!($spec[3] ?? false) || $value!=='') && !str_contains($value, "\0") && (bool)preg_match('/^.{0,'.$spec[2].'}$/us', $value);
-                if ($spec[1]==='textarea') $valid = (!($spec[3] ?? false) || $value!=='') && !str_contains($value, "\0") && strlen($value)<=65535 && (bool)preg_match('//u',$value);
-                if ($spec[1]==='email' && $value!=='') $valid = $valid && filter_var($value,FILTER_VALIDATE_EMAIL)!==false;
-        }
-        if (!$valid) $error = 'تحقق من بيانات الحقل: '.$spec[0];
-        $values[$field] = $value;
-    }
+    $values=[];
+    foreach($fields as $field=>$spec) if(is_string($_POST[$field]??null)) $record[$field]=trim($_POST[$field]);
+    try {$values=validate_form_fields($pdo,$fields,$_POST);} catch(DomainException $exception){$error=$exception->getMessage();}
     if (!$error) {
         try {
             $pdo->beginTransaction();
-            $statement = $pdo->prepare("SELECT * FROM $table WHERE id=? FOR UPDATE");
+            lock_form_references($pdo,$fields,$values);
+            $statement = $pdo->prepare("SELECT * FROM active_$table WHERE id=? FOR UPDATE");
             $statement->execute([$id]);
             $current = $statement->fetch();
             if (!$current) throw new DomainException('السجل لم يعد موجودًا. أعد تحميل الصفحة.');
@@ -76,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
                 if ($current['status']==='discharged' && (int)$values['room_id']!==(int)$current['room_id']) throw new DomainException('لا يمكن تغيير غرفة إقامة انتهت.');
                 if ($current['status']==='admitted' && (int)$values['room_id']!==(int)$current['room_id']) {
                     $roomIds = [(int)$current['room_id'],(int)$values['room_id']]; sort($roomIds);
-                    $statement = $pdo->prepare('SELECT id,status FROM rooms WHERE id IN (?,?) ORDER BY id FOR UPDATE');
+                    $statement = $pdo->prepare('SELECT id,status FROM active_rooms WHERE id IN (?,?) ORDER BY id FOR UPDATE');
                     $statement->execute($roomIds);
                     $rooms = array_column($statement->fetchAll(), 'status', 'id');
                     if (($rooms[(int)$values['room_id']] ?? '')!=='available') throw new DomainException('الغرفة الجديدة غير متاحة للتنويم.');
