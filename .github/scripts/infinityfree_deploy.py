@@ -8,6 +8,7 @@ import re
 import ssl
 import subprocess
 import sys
+import time
 
 TARGET = "/shifa-hospital.freedev.app/htdocs/"
 PHP_DIRS = {
@@ -80,9 +81,9 @@ def connect():
         ftp.login(user, pwd)
         ftp.prot_p()
         ftp.cwd(TARGET)
-    except ftplib.all_errors as exc:
+    except (ftplib.Error, OSError, EOFError):
         ftp.close()
-        sys.exit(f"Cannot open the target directory over FTPS ({type(exc).__name__}).")
+        raise
     return ftp
 
 
@@ -106,10 +107,62 @@ def check_first_install_target(ftp):
             sys.exit(f"First deployment stopped to preserve an existing {name}.")
 
 
-def upload(ftp, files):
-    check_first_install_target(ftp)
+class RetryingFTP:
+    """Reconnect only after transient failures, without retrying bad credentials."""
+
+    def __init__(self, factory=connect, sleep=time.sleep):
+        self.factory = factory
+        self.sleep = sleep
+        self.ftp = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
+
+    def close(self):
+        if self.ftp is not None:
+            try:
+                self.ftp.close()
+            finally:
+                self.ftp = None
+
+    def run(self, label, operation):
+        for delay in (2, 4, 8, 12, 18, None):
+            try:
+                if self.ftp is None:
+                    self.ftp = self.factory()
+                return operation(self.ftp)
+            except (ftplib.error_temp, OSError, EOFError) as exc:
+                if isinstance(exc, ssl.SSLCertVerificationError) or delay is None:
+                    raise RuntimeError(f"{label}: {type(exc).__name__}") from None
+                self.close()
+                print(f"{label}: {type(exc).__name__}; reconnecting in {delay}s.", flush=True)
+                self.sleep(delay)
+            except ftplib.Error as exc:
+                code = str(exc)[:3]
+                if not code.isdigit():
+                    code = type(exc).__name__
+                raise RuntimeError(f"{label}: FTP {code}") from None
+
+
+def already_on_server(ftp, name, content):
+    try:
+        return received_bytes(ftp, name) == content
+    except ftplib.error_perm as exc:
+        if str(exc).startswith("550"):
+            return False
+        raise
+
+
+def upload(session, files):
+    session.run("Check existing site", check_first_install_target)
     made = set()
-    for path in files:
+    uploaded = 0
+    reused = 0
+
+    def send_file(ftp, path, body):
         for parent in reversed(path.parents):
             if parent == PurePosixPath(".") or parent in made:
                 continue
@@ -117,17 +170,28 @@ def upload(ftp, files):
             try:
                 ftp.mkd(name)
             except ftplib.error_perm:
-                # An existing directory is fine, but confirm that CWD succeeds.
-                ftp.cwd(name)
+                ftp.cwd(TARGET + name)
                 ftp.cwd(TARGET)
             made.add(parent)
-        with open(path, "rb") as fp:
-            ftp.storbinary("STOR " + path.as_posix(), fp)
-        if path.as_posix() in GUARDS or path.as_posix() == "index.php":
-            if received_bytes(ftp, path.as_posix()) != Path(path).read_bytes():
-                sys.exit(f"Upload read-back did not match: {path}")
-        print(f"Uploaded {path}", flush=True)
 
+        name = path.as_posix()
+        if already_on_server(ftp, name, body):
+            return False
+        ftp.storbinary("STOR " + name, io.BytesIO(body))
+        if name in GUARDS or name == "index.php":
+            if received_bytes(ftp, name) != body:
+                raise RuntimeError(f"Upload read-back did not match: {name}")
+        return True
+
+    for path in files:
+        body = Path(path).read_bytes()
+        was_uploaded = session.run(str(path), lambda ftp: send_file(ftp, path, body))
+        if was_uploaded:
+            uploaded += 1
+        else:
+            reused += 1
+        print(f"{'Uploaded' if was_uploaded else 'Already current'} {path}", flush=True)
+    return uploaded, reused
 
 def main():
     parser = argparse.ArgumentParser()
@@ -142,12 +206,12 @@ def main():
         print(f"Validated {len(files)} publishable files. No server connection was made.")
         return
     try:
-        with connect() as ftp:
-            upload(ftp, files)
-    except ftplib.all_errors as exc:
-        sys.exit(f"FTPS upload did not complete ({type(exc).__name__}). "
-                 "Review the last successful path before retrying.")
-    print(f"Uploaded {len(files)} files; verified the entry point and directory guards.")
+        with RetryingFTP() as session:
+            uploaded, reused = upload(session, files)
+    except RuntimeError as exc:
+        sys.exit(f"FTPS upload stopped at {exc}. A rerun skips verified files.")
+    print(f"Verified deployment: {uploaded} uploaded, {reused} already current, "
+          f"{len(files)} total. Entry point and guards present.")
     print("No files were deleted. config/local.php was not uploaded.")
 
 
