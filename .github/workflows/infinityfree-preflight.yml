@@ -1,0 +1,66 @@
+name: InfinityFree deployment preflight
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: infinityfree-shifa-hospital
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Verify hosting directory over explicit FTPS (read-only)
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_DIRECTORY: /shifa-hospital.freedev.app/htdocs/
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import ftplib
+          import os
+          import re
+          import ssl
+          import sys
+
+          host = os.environ["FTP_SERVER"].strip()
+          username = os.environ["FTP_USERNAME"]
+          password = os.environ["FTP_PASSWORD"]
+          directory = os.environ["FTP_DIRECTORY"]
+
+          if not host or not username or not password:
+              sys.exit("Missing an Actions secret: FTP_SERVER, FTP_USERNAME or FTP_PASSWORD.")
+          if not re.fullmatch(r"[A-Za-z0-9.-]+", host):
+              sys.exit("FTP_SERVER must be the FTP hostname only, without a scheme, port or slash.")
+
+          stage = "connecting to the FTP host"
+          try:
+              with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=20) as ftp:
+                  ftp.connect(host, 21)
+                  stage = "verifying the TLS certificate"
+                  ftp.auth()
+                  stage = "signing in"
+                  ftp.login(username, password)
+                  stage = "enabling encrypted file listings"
+                  ftp.prot_p()
+                  stage = "opening the specified hosting directory"
+                  ftp.cwd(directory)
+                  stage = "reading the directory listing"
+                  entries = []
+                  ftp.retrlines("LIST -a", entries.append)
+          except ftplib.all_errors as exc:
+              sys.exit(f"FTPS preflight failed while {stage} ({type(exc).__name__}).")
+
+          entries = [line for line in entries if line.strip() and not line.startswith("total ")]
+          app_index = any(line.rsplit(maxsplit=1)[-1] == "index.php" for line in entries)
+          print(f"Verified encrypted FTP access to {directory}.")
+          print(f"Directory listing: {len(entries)} entries; index.php present: {'yes' if app_index else 'no'}.")
+          print("Read-only check: no files were uploaded, overwritten or deleted.")
+          PY
