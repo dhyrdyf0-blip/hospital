@@ -10,7 +10,7 @@ $recent_table=paginate_table($pdo, "SELECT a.id,a.appointment_date,a.appointment
 $recent=$recent_table['rows'];
 require __DIR__.'/../includes/header.php';
 ?>
-<?php render_page_heading('لوحة التحكم', 'نظرة عامة على المرضى والمواعيد وعمليات المستشفى.', 'dashboard'); ?>
+<?php render_page_heading('لوحة التحكم', 'نظرة عامة على المرضى والمواعيد وعمليات الرعاية.', 'dashboard'); ?>
 <div class="stats"><?php foreach($counts as $label=>$n): ?><div class="stat"><span><?= e($label) ?></span><strong><?= $n ?></strong></div><?php endforeach; ?><div class="stat accent"><span>مواعيد اليوم</span><strong><?= $todayCount ?></strong></div></div>
 <div class="panel"><h2 class="section-heading"><span>آخر المواعيد المسجلة</span><span class="section-count"><?= $recent_table['filtered'] ?> سجل</span></h2><?php render_table_controls($recent_table); ?><div class="table-wrap" id="<?= e($recent_table['id']) ?>" role="region" tabindex="0" aria-label="آخر المواعيد المسجلة"><table><?php render_table_header($recent_table); ?><tbody><?php table_empty_state($recent, 5, 'لا توجد مواعيد مسجلة حتى الآن.'); ?><?php foreach($recent as $r): ?><tr><td><?= e($r['patient']) ?></td><td><?= e($r['doctor']) ?></td><td><?= e($r['appointment_date']) ?></td><td><?= e($r['appointment_time']) ?></td><td><?= status_badge((string)$r['status']) ?></td></tr><?php endforeach; ?></tbody></table></div><?php render_table_pagination($recent_table); ?></div>
 <?php require __DIR__.'/../includes/footer.php'; ?>

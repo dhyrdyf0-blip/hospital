@@ -29,10 +29,10 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
     }
 }
 ?>
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تسجيل الدخول — مستشفى الشفاء</title><meta name="theme-color" content="#153b46"><link rel="icon" type="image/svg+xml" href="../assets/brand/shifa-mark.svg"><link rel="stylesheet" href="../assets/css/style.css?v=<?= filemtime(__DIR__ . '/../assets/css/style.css') ?>"></head>
-<body class="login-bg"><main class="login-shell"><section class="login-intro" aria-label="مستشفى الشفاء">
-<div class="brand"><img class="brand-mark" src="../assets/brand/shifa-mark.svg" alt="" width="44" height="44"><span class="brand-copy"><strong>مستشفى الشفاء</strong><small>نظام إدارة المستشفى</small></span></div>
-<div><h2>كل تفاصيل الرعاية، في مكان واحد.</h2><p>مساحة موحدة لإدارة المرضى والمواعيد وعمليات المستشفى.</p></div>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تسجيل الدخول — <?= e(APP_NAME) ?></title><meta name="theme-color" content="#153b46"><link rel="icon" type="image/svg+xml" href="../assets/brand/shifa-mark.svg"><link rel="stylesheet" href="../assets/css/style.css?v=<?= filemtime(__DIR__ . '/../assets/css/style.css') ?>"></head>
+<body class="login-bg"><main class="login-shell"><section class="login-intro" aria-label="<?= e(APP_NAME) ?>">
+<div class="brand"><img class="brand-mark" src="../assets/brand/shifa-mark.svg" alt="" width="44" height="44"><span class="brand-copy"><strong><?= e(APP_NAME) ?></strong><small><?= e(APP_TAGLINE) ?></small></span></div>
+<div><h2>كل تفاصيل الرعاية، في مكان واحد.</h2><p>مساحة موحدة لإدارة المرضى والمواعيد وعمليات الرعاية.</p></div>
 <div class="login-intro-note">وضوح في الإدارة. اهتمام بالتفاصيل.</div></section>
 <form class="login-card" method="post"><h1>مرحبًا بعودتك</h1><p>أدخل بيانات حسابك للوصول إلى مساحة العمل.</p>
 <?php show_flash(); ?>

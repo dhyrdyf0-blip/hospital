@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
-define('APP_NAME', 'مستشفى الشفاء');
+define('APP_NAME', 'نَسَق | مدار الرعاية');
+define('APP_TAGLINE', 'نظام إدارة الرعاية الصحية');
 // Put credentials in config/local.php on the server only, or use environment variables.
 $localFile=__DIR__.'/local.php';
 $local=is_file($localFile) ? require $localFile : [];

@@ -45,8 +45,8 @@ $page_title='تغيير كلمة المرور';
 <link rel="icon" type="image/svg+xml" href="<?= e(BASE_URL) ?>/assets/brand/shifa-mark.svg">
 <link rel="stylesheet" href="<?= e(BASE_URL) ?>/assets/css/style.css?v=<?= filemtime(__DIR__.'/../assets/css/style.css') ?>"></head>
 <body class="login-bg"><main class="login-shell password-shell">
-<section class="login-intro" aria-label="مستشفى الشفاء">
-<div class="brand"><img class="brand-mark" src="<?= e(BASE_URL) ?>/assets/brand/shifa-mark.svg" alt="" width="44" height="44"><span class="brand-copy"><strong><?= e(APP_NAME) ?></strong><small>نظام إدارة المستشفى</small></span></div>
+<section class="login-intro" aria-label="<?= e(APP_NAME) ?>">
+<div class="brand"><img class="brand-mark" src="<?= e(BASE_URL) ?>/assets/brand/shifa-mark.svg" alt="" width="44" height="44"><span class="brand-copy"><strong><?= e(APP_NAME) ?></strong><small><?= e(APP_TAGLINE) ?></small></span></div>
 <div><span class="password-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg></span><h2>حماية حسابك، بداية آمنة.</h2><p>كلمة مرور خاصة بك تحافظ على أمان حسابك وخصوصية العمل.</p></div>
 <div class="login-intro-note">وضوح في الإدارة. اهتمام بالتفاصيل.</div>
 </section>
