@@ -7,7 +7,7 @@ $definition = $definitions[$edit_module];
 require_role($definition['roles']);
 $id = filter_var($_GET['id'] ?? '', FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]);
 $table = $definition['table'];
-$statement = $pdo->prepare("SELECT * FROM active_$table WHERE id=?");
+$statement = $pdo->prepare("SELECT * FROM `$table` WHERE archived_at IS NULL AND id=?");
 $statement->execute([$id ?: 0]);
 $record = $statement->fetch();
 if (!$record) render_error(404, 'السجل غير موجود', 'تحقق من السجل ثم عد إلى القائمة.');
@@ -17,7 +17,7 @@ $error = '';
 $references = [];
 foreach ($fields as $field=>$spec) {
     if ($spec[1]==='reference') {
-        $references[$field] = $pdo->query('SELECT id,'.$spec[3].' AS label FROM active_'.$spec[2].' ORDER BY '.$spec[3].',id')->fetchAll();
+        $references[$field] = $pdo->query('SELECT id,'.$spec[3].' AS label FROM '.managed_table_sql($spec[2]).' WHERE archived_at IS NULL ORDER BY '.$spec[3].',id')->fetchAll();
     }
 }
 function record_money_cents(string $value): int {
@@ -33,7 +33,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
         try {
             $pdo->beginTransaction();
             lock_form_references($pdo,$fields,$values);
-            $statement = $pdo->prepare("SELECT * FROM active_$table WHERE id=? FOR UPDATE");
+            $statement = $pdo->prepare("SELECT * FROM `$table` WHERE archived_at IS NULL AND id=? FOR UPDATE");
             $statement->execute([$id]);
             $current = $statement->fetch();
             if (!$current) throw new DomainException('السجل لم يعد موجودًا. أعد تحميل الصفحة.');
@@ -50,16 +50,19 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
                 if ($current['status']==='discharged' && (int)$values['room_id']!==(int)$current['room_id']) throw new DomainException('لا يمكن تغيير غرفة إقامة انتهت.');
                 if ($current['status']==='admitted' && (int)$values['room_id']!==(int)$current['room_id']) {
                     $roomIds = [(int)$current['room_id'],(int)$values['room_id']]; sort($roomIds);
-                    $statement = $pdo->prepare('SELECT id,status FROM active_rooms WHERE id IN (?,?) ORDER BY id FOR UPDATE');
+                    $statement = $pdo->prepare('SELECT id,status FROM `rooms` WHERE archived_at IS NULL AND (id IN (?,?)) ORDER BY id FOR UPDATE');
                     $statement->execute($roomIds);
                     $rooms = array_column($statement->fetchAll(), 'status', 'id');
                     if (($rooms[(int)$values['room_id']] ?? '')!=='available') throw new DomainException('الغرفة الجديدة غير متاحة للتنويم.');
                     $pdo->prepare("UPDATE rooms SET status='available' WHERE id=?")->execute([$current['room_id']]);
+                    audit_mutation($pdo, 'update', 'rooms', (int)$current['room_id']);
                     $pdo->prepare("UPDATE rooms SET status='occupied' WHERE id=?")->execute([$values['room_id']]);
+                    audit_mutation($pdo, 'update', 'rooms', (int)$values['room_id']);
                 }
             }
             $assignments = implode(',', array_map(static fn($field)=>$field.'=?',array_keys($values)));
             $pdo->prepare("UPDATE $table SET $assignments WHERE id=?")->execute([...array_values($values),$id]);
+            audit_mutation($pdo, 'update', $table, (int)$id);
             $pdo->commit();
             flash('تم حفظ التعديلات بنجاح.');
             redirect($edit_module.'/index.php');

@@ -3,6 +3,8 @@
 declare(strict_types=1);
 if (PHP_SAPI !== 'cli') { http_response_code(403); exit; }
 putenv('DB_NAME=hospital_test_'.bin2hex(random_bytes(6)));
+$testInitial='Test!'.bin2hex(random_bytes(12)).'aA0';
+putenv('APP_INITIAL_ADMIN_PASSWORD='.$testInitial);
 require __DIR__.'/../config/database.php';
 function check(bool $condition, string $message): void {
     if (!$condition) throw new RuntimeException($message);
@@ -10,7 +12,7 @@ function check(bool $condition, string $message): void {
 try {
     check((int)$pdo->query('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type="BASE TABLE"')->fetchColumn()===17, 'Expected complete schema.');
     $user = $pdo->query("SELECT * FROM users WHERE username='admin'")->fetch();
-    check($user['role']==='admin' && password_verify('Admin@123', $user['password']), 'Initial administrator credentials.');
+    check($user['role']==='admin' && password_verify($testInitial, $user['password']), 'Initial administrator credentials.');
     $hash = password_hash('Changed!Password123', PASSWORD_DEFAULT);
     $pdo->prepare('UPDATE users SET password=? WHERE id=?')->execute([$hash,$user['id']]);
     $pdo->exec("INSERT INTO departments(name) VALUES('Preserved department')");

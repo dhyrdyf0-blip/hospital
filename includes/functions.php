@@ -14,7 +14,7 @@ function require_login(): void {
         flash('انتهت الجلسة بعد 30 دقيقة من عدم النشاط. سجّل الدخول مجددًا.', 'danger');
         redirect('auth/login.php');
     }
-    $statement = $pdo->prepare('SELECT id,full_name,username,password,role,is_active,must_change_password FROM active_users WHERE id=?');
+    $statement = $pdo->prepare('SELECT id,full_name,username,password,role,is_active,must_change_password FROM `users` WHERE archived_at IS NULL AND (id=?)');
     $statement->execute([(int)$_SESSION['user_id']]);
     $account = $statement->fetch();
     if (($_SESSION['security_epoch'] ?? '')!==security_epoch($pdo) || !$account || !(int)$account['is_active'] || !hash_equals($_SESSION['credential_version'] ?? '', hash('sha256', $account['password']))) {

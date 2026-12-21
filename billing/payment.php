@@ -2,7 +2,7 @@
 require_once __DIR__.'/../includes/functions.php';
 require_role(['admin','accountant','reception']);
 $id = filter_var($_GET['id'] ?? '', FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]);
-$stmt = $pdo->prepare('SELECT i.*,p.full_name patient FROM active_invoices i JOIN active_patients p ON p.id=i.patient_id WHERE i.id=?');
+$stmt = $pdo->prepare('SELECT i.*,p.full_name patient FROM `invoices` i JOIN `patients` p ON p.id=i.patient_id WHERE i.archived_at IS NULL AND p.archived_at IS NULL AND (i.id=?)');
 $stmt->execute([$id ?: 0]);
 $invoice = $stmt->fetch();
 if (!$invoice) render_error(404, 'الفاتورة غير موجودة', 'تحقق من الفاتورة ثم عد إلى قائمة الفواتير.');

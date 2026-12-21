@@ -8,7 +8,7 @@ function reset_authentication(): void {
 /** Counters are shared by all PHP workers and browser sessions; never trust forwarded IP headers. */
 function authenticate_user(PDO $pdo, string $username, string $password): array {
     $now = time();
-    $statement = $pdo->prepare('SELECT * FROM active_users WHERE username=? LIMIT 1');
+    $statement = $pdo->prepare('SELECT * FROM `users` WHERE archived_at IS NULL AND (username=?) LIMIT 1');
     $statement->execute([$username]);
     $account = $statement->fetch();
     // Existing accounts use the numeric ID so collation-equivalent usernames share one limit.

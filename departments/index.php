@@ -2,7 +2,7 @@
 require_once __DIR__.'/../includes/functions.php'; require_role(['admin']);
 if ($_SERVER['REQUEST_METHOD']==='POST') handle_record_creation('departments');
 $page_title='إدارة الأقسام'; require __DIR__.'/../includes/header.php';
-$departments_table=paginate_table($pdo, "SELECT * FROM active_departments", ['id'=>'#','name'=>'اسم القسم','description'=>'الوصف','created_at'=>'تاريخ الإضافة','__actions'=>'الإجراءات'], 'departments', 'الأقسام', ['id'=>'desc']);
+$departments_table=paginate_table($pdo, "SELECT * FROM `departments` WHERE archived_at IS NULL", ['id'=>'#','name'=>'اسم القسم','description'=>'الوصف','created_at'=>'تاريخ الإضافة','__actions'=>'الإجراءات'], 'departments', 'الأقسام', ['id'=>'desc']);
 $rows=$departments_table['rows'];
 ?>
 <?php render_page_heading('إدارة الأقسام', 'تنظيم أقسام المستشفى وبياناتها التعريفية.', 'departments', ['label'=>'إضافة قسم', 'path'=>'departments/create.php']); ?>

@@ -12,8 +12,8 @@ require __DIR__.'/header.php';
 <label><?= e($spec[0]) ?>
 <?php if($spec[1]==='reference'||$spec[1]==='enum'):
     if($spec[1]==='reference'){
-        $where=$create_module==='admissions'&&$field==='room_id'?" WHERE status='available'":'';
-        $rows=$pdo->query('SELECT * FROM active_'.$spec[2].$where.' ORDER BY '.$spec[3].',id')->fetchAll();$options=[];
+        $where=$create_module==='admissions'&&$field==='room_id'?" AND status='available'":'';
+        $rows=$pdo->query('SELECT * FROM '.managed_table_sql($spec[2]).' WHERE archived_at IS NULL'.$where.' ORDER BY '.$spec[3].',id')->fetchAll();$options=[];
         foreach($rows as $row)$options[$row['id']]=($spec[2]==='patients'?$row['patient_number'].' — ':'').$row[$spec[3]];
     }else $options=$spec[2];?>
 <select name="<?= e($field) ?>" required><option value="">اختر</option><?php foreach($options as $key=>$label):?><option value="<?= e($key) ?>"<?= (string)$value===(string)$key?' selected':'' ?>><?= e($label) ?></option><?php endforeach;?></select>

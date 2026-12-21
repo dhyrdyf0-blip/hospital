@@ -2,7 +2,7 @@
 require_once __DIR__.'/../includes/functions.php'; require_role(['admin','reception']);
 if ($_SERVER['REQUEST_METHOD']==='POST') handle_record_creation('doctors');
 $page_title='إدارة الأطباء'; require __DIR__.'/../includes/header.php';
-$doctors_table=paginate_table($pdo, "SELECT * FROM active_doctors", ['id'=>'#','department_id'=>'رقم القسم','full_name'=>'اسم الطبيب','specialization'=>'التخصص','phone'=>'الهاتف','email'=>'البريد الإلكتروني','consultation_fee'=>'رسوم المعاينة','__actions'=>'الإجراءات'], 'doctors', 'الفريق الطبي', ['id'=>'desc']);
+$doctors_table=paginate_table($pdo, "SELECT * FROM `doctors` WHERE archived_at IS NULL", ['id'=>'#','department_id'=>'رقم القسم','full_name'=>'اسم الطبيب','specialization'=>'التخصص','phone'=>'الهاتف','email'=>'البريد الإلكتروني','consultation_fee'=>'رسوم المعاينة','__actions'=>'الإجراءات'], 'doctors', 'الفريق الطبي', ['id'=>'desc']);
 $rows=$doctors_table['rows'];
 ?>
 <?php render_page_heading('إدارة الأطباء', 'بيانات الفريق الطبي وتخصصاته ورسوم المعاينة.', 'doctors', ['label'=>'إضافة طبيب', 'path'=>'doctors/create.php']); ?>

@@ -8,15 +8,16 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
     $fields=['result'=>['نتيجة الفحص','textarea',65535,true]];
     try{
         $values=validate_form_fields($pdo,$fields,$_POST);$pdo->beginTransaction();
-        $s=$pdo->prepare('SELECT status FROM active_lab_requests WHERE id=? FOR UPDATE');$s->execute([$id]);$status=$s->fetchColumn();
+        $s=$pdo->prepare('SELECT status FROM `lab_requests` WHERE archived_at IS NULL AND (id=?) FOR UPDATE');$s->execute([$id]);$status=$s->fetchColumn();
         if(!$status||$status==='cancelled')throw new DomainException('طلب الفحص غير متاح لتسجيل نتيجة.');
         $pdo->prepare("UPDATE lab_requests SET result=?,status='completed' WHERE id=?")->execute([$values['result'],$id]);
+        audit_mutation($pdo, 'update', 'lab_requests', (int)$id);
         $pdo->commit();flash('تم حفظ نتيجة الفحص.');redirect('laboratory/index.php');
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();preserve_form_failure('laboratory/result.php?id='.$id,$fields,$e instanceof DomainException?$e->getMessage():operation_error($e,'تعذر حفظ النتيجة.'));}
 }
 $page_title='المختبر'; require __DIR__.'/../includes/header.php';
 
-$laboratory_table=paginate_table($pdo, 'SELECT lr.*,p.full_name patient,d.full_name doctor,t.test_name FROM active_lab_requests lr JOIN active_patients p ON p.id=lr.patient_id JOIN active_doctors d ON d.id=lr.doctor_id JOIN active_lab_tests t ON t.id=lr.test_id', ['patient'=>'المريض','test_name'=>'الفحص','doctor'=>'الطبيب','status'=>'الحالة','result'=>'النتيجة والإجراءات'], 'laboratory', 'طلبات الفحص', ['request_date'=>'desc','id'=>'desc']);
+$laboratory_table=paginate_table($pdo, 'SELECT lr.*,p.full_name patient,d.full_name doctor,t.test_name FROM `lab_requests` lr JOIN `patients` p ON p.id=lr.patient_id JOIN `doctors` d ON d.id=lr.doctor_id JOIN `lab_tests` t ON t.id=lr.test_id WHERE lr.archived_at IS NULL AND p.archived_at IS NULL AND d.archived_at IS NULL AND t.archived_at IS NULL', ['patient'=>'المريض','test_name'=>'الفحص','doctor'=>'الطبيب','status'=>'الحالة','result'=>'النتيجة والإجراءات'], 'laboratory', 'طلبات الفحص', ['request_date'=>'desc','id'=>'desc']);
 $rows=$laboratory_table['rows'];
 ?>
 <?php render_page_heading('المختبر والفحوصات', 'طلبات الفحوصات ونتائجها في مكان واحد.', 'laboratory', ['label'=>'طلب فحص', 'path'=>'laboratory/create.php']); ?>

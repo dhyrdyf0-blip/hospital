@@ -2,7 +2,7 @@
 require_once __DIR__.'/../includes/functions.php';
 require_role(['admin','doctor','lab']);
 $id = filter_var($_GET['id'] ?? '', FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]);
-$stmt = $pdo->prepare('SELECT lr.*,p.full_name patient,t.test_name FROM active_lab_requests lr JOIN active_patients p ON p.id=lr.patient_id JOIN active_lab_tests t ON t.id=lr.test_id WHERE lr.id=?');
+$stmt = $pdo->prepare('SELECT lr.*,p.full_name patient,t.test_name FROM `lab_requests` lr JOIN `patients` p ON p.id=lr.patient_id JOIN `lab_tests` t ON t.id=lr.test_id WHERE lr.archived_at IS NULL AND p.archived_at IS NULL AND t.archived_at IS NULL AND (lr.id=?)');
 $stmt->execute([$id ?: 0]);
 $request = $stmt->fetch();
 if (!$request) render_error(404, 'طلب الفحص غير موجود', 'تحقق من الطلب ثم عد إلى قائمة الفحوصات.');

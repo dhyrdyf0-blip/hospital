@@ -2,7 +2,7 @@
 require_once __DIR__.'/../includes/functions.php'; require_role(['admin']);
 if ($_SERVER['REQUEST_METHOD']==='POST') handle_record_creation('auth');
 $page_title='إدارة المستخدمين'; require __DIR__.'/../includes/header.php';
-$users_table=paginate_table($pdo, 'SELECT id,full_name,username,role,is_active,created_at FROM active_users', ['full_name'=>'الاسم','username'=>'اسم المستخدم','role'=>'الصلاحية','is_active'=>'الحالة','__actions'=>'الإجراءات'], 'users', 'المستخدمين', ['id'=>'desc']);
+$users_table=paginate_table($pdo, 'SELECT id,full_name,username,role,is_active,created_at FROM `users` WHERE archived_at IS NULL', ['full_name'=>'الاسم','username'=>'اسم المستخدم','role'=>'الصلاحية','is_active'=>'الحالة','__actions'=>'الإجراءات'], 'users', 'المستخدمين', ['id'=>'desc']);
 $users=$users_table['rows'];
 ?>
 <?php render_page_heading('إدارة المستخدمين', 'حسابات فريق العمل وصلاحيات الوصول إلى النظام.', 'auth', ['label'=>'إضافة مستخدم', 'path'=>'auth/create.php']); ?>

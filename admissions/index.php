@@ -7,17 +7,21 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
     $id=filter_var($_POST['admission_id']??'',FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
     try{
         if(!$id)throw new DomainException('رقم التنويم غير صالح.');
-        $pdo->beginTransaction();$s=$pdo->prepare("SELECT room_id FROM active_admissions WHERE id=? AND status='admitted' FOR UPDATE");$s->execute([$id]);$admission=$s->fetch();
+        $pdo->beginTransaction();$s=$pdo->prepare("SELECT room_id FROM `admissions` WHERE archived_at IS NULL AND (id=? AND status='admitted') FOR UPDATE");$s->execute([$id]);$admission=$s->fetch();
         if(!$admission)throw new DomainException('التنويم غير متاح أو تم تسجيل خروجه بالفعل.');
-        $s=$pdo->prepare('SELECT status FROM active_rooms WHERE id=? FOR UPDATE');$s->execute([$admission['room_id']]);$roomStatus=$s->fetchColumn();
+        $s=$pdo->prepare('SELECT status FROM `rooms` WHERE archived_at IS NULL AND (id=?) FOR UPDATE');$s->execute([$admission['room_id']]);$roomStatus=$s->fetchColumn();
         $pdo->prepare("UPDATE admissions SET status='discharged',discharge_date=CURDATE() WHERE id=?")->execute([$id]);
-        $s=$pdo->prepare("SELECT COUNT(*) FROM active_admissions WHERE room_id=? AND status='admitted'");$s->execute([$admission['room_id']]);
-        if((int)$s->fetchColumn()===0&&$roomStatus==='occupied')$pdo->prepare("UPDATE rooms SET status='available' WHERE id=?")->execute([$admission['room_id']]);
+        $s=$pdo->prepare("SELECT COUNT(*) FROM `admissions` WHERE archived_at IS NULL AND (room_id=? AND status='admitted')");$s->execute([$admission['room_id']]);
+        if((int)$s->fetchColumn()===0&&$roomStatus==='occupied') {
+            $pdo->prepare("UPDATE rooms SET status='available' WHERE id=?")->execute([$admission['room_id']]);
+            audit_mutation($pdo, 'update', 'rooms', (int)$admission['room_id']);
+        }
+        audit_mutation($pdo, 'update', 'admissions', (int)$id);
         $pdo->commit();flash('تم تسجيل خروج المريض وإتاحة الغرفة.');
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();flash($e instanceof DomainException?$e->getMessage():operation_error($e,'تعذر تسجيل الخروج.'),'danger');}
     redirect('admissions/index.php');
 }
-$page_title='التنويم والغرف';require __DIR__.'/../includes/header.php';$admissions_table=paginate_table($pdo, "SELECT a.*,p.full_name patient,r.room_number FROM active_admissions a JOIN active_patients p ON p.id=a.patient_id JOIN active_rooms r ON r.id=a.room_id", ['patient'=>'المريض','room_number'=>'الغرفة','admission_date'=>'تاريخ الدخول','discharge_date'=>'تاريخ الخروج','status'=>'الحالة','__actions'=>'الإجراءات'], 'admissions', 'سجلات التنويم', ['id'=>'desc']);
+$page_title='التنويم والغرف';require __DIR__.'/../includes/header.php';$admissions_table=paginate_table($pdo, "SELECT a.*,p.full_name patient,r.room_number FROM `admissions` a JOIN `patients` p ON p.id=a.patient_id JOIN `rooms` r ON r.id=a.room_id WHERE a.archived_at IS NULL AND p.archived_at IS NULL AND r.archived_at IS NULL", ['patient'=>'المريض','room_number'=>'الغرفة','admission_date'=>'تاريخ الدخول','discharge_date'=>'تاريخ الخروج','status'=>'الحالة','__actions'=>'الإجراءات'], 'admissions', 'سجلات التنويم', ['id'=>'desc']);
 $rows=$admissions_table['rows'];
 ?>
 <?php render_page_heading('التنويم والغرف', 'تسجيل التنويم ومتابعة إقامة المرضى والخروج.', 'admissions', ['label'=>'تنويم مريض', 'path'=>'admissions/create.php']); ?>

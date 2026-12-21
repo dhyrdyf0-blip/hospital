@@ -22,7 +22,15 @@ function initialize_schema(PDO $pdo): void {
         $statement = $pdo->prepare('SELECT id FROM users WHERE username=?');
         $statement->execute(['admin']);
         if (!$statement->fetchColumn()) {
-            $pdo->prepare('INSERT INTO users(full_name,username,password,role) VALUES(?,?,?,?)')->execute(['مدير النظام','admin',password_hash('Admin@123', PASSWORD_DEFAULT),'admin']);
+            $initial = APP_INITIAL_ADMIN_PASSWORD;
+            if (strlen($initial)<16 || strlen($initial)>72 || !preg_match('/[a-z]/',$initial)
+                || !preg_match('/[A-Z]/',$initial) || !preg_match('/[0-9]/',$initial)
+                || !preg_match('/[^a-zA-Z0-9]/',$initial) || str_contains($initial, "\0")) {
+                throw new RuntimeException('Set a unique initial administrator password before first launch.');
+            }
+            $pdo->prepare('INSERT INTO users(full_name,username,password,role) VALUES(?,?,?,?)')
+                ->execute(['مدير النظام','admin',password_hash($initial, PASSWORD_DEFAULT),'admin']);
+            unset($initial);
         }
         $pdo->exec('INSERT INTO app_migrations(version) VALUES(1)');
         $pdo->commit();
@@ -45,10 +53,7 @@ function initialize_authentication(PDO $pdo): void {
         if (!$column) $pdo->exec('ALTER TABLE users ADD COLUMN must_change_password TINYINT(1) NOT NULL DEFAULT 0');
         $pdo->exec('CREATE TABLE IF NOT EXISTS login_limits (bucket CHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY, failures INT NOT NULL DEFAULT 0, window_start BIGINT NOT NULL, blocked_until BIGINT NOT NULL DEFAULT 0, updated_at BIGINT NOT NULL, INDEX(updated_at)) ENGINE=InnoDB');
         $pdo->beginTransaction();
-        $admin = $pdo->query("SELECT id,password FROM users WHERE username='admin'")->fetch();
-        if ($admin && password_verify('Admin@123', $admin['password'])) {
-            $pdo->prepare('UPDATE users SET must_change_password=1 WHERE id=?')->execute([$admin['id']]);
-        }
+        $pdo->exec("UPDATE users SET must_change_password=1 WHERE username='admin'");
         $pdo->exec('INSERT INTO app_migrations(version) VALUES(2)');
         $pdo->commit();
     } finally {

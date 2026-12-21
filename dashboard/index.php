@@ -5,8 +5,8 @@ $counts=[];
 foreach (['patients'=>'المرضى','doctors'=>'الأطباء','appointments'=>'المواعيد','medicines'=>'الأدوية','rooms'=>'الغرف','invoices'=>'الفواتير'] as $t=>$label) {
     $counts[$label]=(int)$pdo->query("SELECT COUNT(*) FROM `$t`")->fetchColumn();
 }
-$today=$pdo->prepare('SELECT COUNT(*) FROM active_appointments WHERE appointment_date=CURDATE()'); $today->execute(); $todayCount=(int)$today->fetchColumn();
-$recent_table=paginate_table($pdo, "SELECT a.id,a.appointment_date,a.appointment_time,a.status,p.full_name patient,d.full_name doctor FROM active_appointments a JOIN active_patients p ON p.id=a.patient_id JOIN active_doctors d ON d.id=a.doctor_id", ['patient'=>'المريض','doctor'=>'الطبيب','appointment_date'=>'التاريخ','appointment_time'=>'الوقت','status'=>'الحالة'], 'recent', 'المواعيد المسجلة', ['appointment_date'=>'desc','appointment_time'=>'desc','id'=>'desc']);
+$today=$pdo->prepare('SELECT COUNT(*) FROM `appointments` WHERE archived_at IS NULL AND (appointment_date=CURDATE())'); $today->execute(); $todayCount=(int)$today->fetchColumn();
+$recent_table=paginate_table($pdo, "SELECT a.id,a.appointment_date,a.appointment_time,a.status,p.full_name patient,d.full_name doctor FROM `appointments` a JOIN `patients` p ON p.id=a.patient_id JOIN `doctors` d ON d.id=a.doctor_id WHERE a.archived_at IS NULL AND p.archived_at IS NULL AND d.archived_at IS NULL", ['patient'=>'المريض','doctor'=>'الطبيب','appointment_date'=>'التاريخ','appointment_time'=>'الوقت','status'=>'الحالة'], 'recent', 'المواعيد المسجلة', ['appointment_date'=>'desc','appointment_time'=>'desc','id'=>'desc']);
 $recent=$recent_table['rows'];
 require __DIR__.'/../includes/header.php';
 ?>

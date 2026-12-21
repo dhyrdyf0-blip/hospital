@@ -23,7 +23,7 @@ function validate_form_fields(PDO $pdo,array $fields,array $input): array {
         switch($spec[1]){
             case 'reference':
                 $valid=(bool)preg_match('/^[1-9]\d{0,9}$/D',$value);
-                if($valid){$s=$pdo->prepare('SELECT id FROM active_'.$spec[2].' WHERE id=?');$s->execute([$value]);$valid=(bool)$s->fetchColumn();}break;
+                if($valid){$s=$pdo->prepare('SELECT id FROM '.managed_table_sql($spec[2]).' WHERE archived_at IS NULL AND id=?');$s->execute([$value]);$valid=(bool)$s->fetchColumn();}break;
             case 'enum':$valid=isset($spec[2][$value]);break;
             case 'money':if($value==='')$value='0';$valid=(bool)preg_match('/^\d{1,8}(?:\.\d{1,2})?$/D',$value);break;
             case 'integer':if($value==='')$value='0';$valid=(bool)preg_match('/^\d{1,10}$/D',$value)&&(int)$value<=2147483647;break;
@@ -46,7 +46,7 @@ function validate_form_fields(PDO $pdo,array $fields,array $input): array {
 }
 function lock_form_references(PDO $pdo,array $fields,array $values): void {
     $locks=[];foreach($fields as $field=>$spec)if($spec[1]==='reference')$locks[$spec[2].':'.$values[$field]]=[$spec[2],$values[$field]];
-    ksort($locks);foreach($locks as [$table,$id]){$s=$pdo->prepare("SELECT id FROM active_$table WHERE id=? FOR UPDATE");$s->execute([$id]);if(!$s->fetchColumn())throw new DomainException('أحد السجلات المختارة لم يعد متاحًا.');}
+    ksort($locks);foreach($locks as [$table,$id]){$s=$pdo->prepare("SELECT id FROM `$table` WHERE archived_at IS NULL AND id=? FOR UPDATE");$s->execute([$id]);if(!$s->fetchColumn())throw new DomainException('أحد السجلات المختارة لم يعد متاحًا.');}
 }
 function preserve_form_failure(string $path,array $fields,string $message): never {
     $values=[];foreach($fields as $field=>$spec){if($spec[1]==='password'||str_contains($field,'password'))continue;$value=$_POST[$field]??'';if(is_string($value))$values[$field]=substr($value,0,65535);}
@@ -62,13 +62,17 @@ function handle_record_creation(string $module): never {
         if($module==='auth')$values['password']=password_hash($values['password'],PASSWORD_DEFAULT);
         $pdo->beginTransaction();lock_form_references($pdo,$definition['fields'],$values);
         if($module==='admissions'){
-            $s=$pdo->prepare('SELECT status FROM active_rooms WHERE id=? FOR UPDATE');$s->execute([$values['room_id']]);
+            $s=$pdo->prepare('SELECT status FROM `rooms` WHERE archived_at IS NULL AND (id=?) FOR UPDATE');$s->execute([$values['room_id']]);
             if($s->fetchColumn()!=='available')throw new DomainException('الغرفة المختارة غير متاحة.');
             $values['admission_date']=date('Y-m-d');
         }
         $table=$definition['table'];$columns=implode(',',array_keys($values));$marks=implode(',',array_fill(0,count($values),'?'));
         $pdo->prepare("INSERT INTO `$table` ($columns) VALUES ($marks)")->execute(array_values($values));
-        if($module==='admissions')$pdo->prepare("UPDATE rooms SET status='occupied' WHERE id=?")->execute([$values['room_id']]);
+        audit_mutation($pdo, 'create', $table, (int)$pdo->lastInsertId());
+        if($module==='admissions') {
+            $pdo->prepare("UPDATE rooms SET status='occupied' WHERE id=?")->execute([$values['room_id']]);
+            audit_mutation($pdo, 'update', 'rooms', (int)$values['room_id']);
+        }
         $pdo->commit();flash('تمت إضافة السجل بنجاح.');redirect($module.'/'.($module==='auth'?'users.php':'index.php'));
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();preserve_form_failure($module.'/create.php',$definition['fields'],$e instanceof DomainException?$e->getMessage():operation_error($e,'تعذرت الإضافة. راجع البيانات وأعد المحاولة.'));}
 }

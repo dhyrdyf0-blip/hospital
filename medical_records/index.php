@@ -3,7 +3,7 @@ require_once __DIR__.'/../includes/functions.php'; require_role(['admin','doctor
 if ($_SERVER['REQUEST_METHOD']==='POST') handle_record_creation('medical_records');
 $page_title='السجلات الطبية'; require __DIR__.'/../includes/header.php';
 
-$records_table=paginate_table($pdo, 'SELECT m.*,p.full_name patient,d.full_name doctor FROM active_medical_records m JOIN active_patients p ON p.id=m.patient_id JOIN active_doctors d ON d.id=m.doctor_id', ['patient'=>'المريض','doctor'=>'الطبيب','diagnosis'=>'التشخيص','treatment'=>'العلاج','prescription'=>'الوصفة','record_date'=>'التاريخ','__actions'=>'الإجراءات'], 'records', 'السجلات الطبية', ['record_date'=>'desc','id'=>'desc']);
+$records_table=paginate_table($pdo, 'SELECT m.*,p.full_name patient,d.full_name doctor FROM `medical_records` m JOIN `patients` p ON p.id=m.patient_id JOIN `doctors` d ON d.id=m.doctor_id WHERE m.archived_at IS NULL AND p.archived_at IS NULL AND d.archived_at IS NULL', ['patient'=>'المريض','doctor'=>'الطبيب','diagnosis'=>'التشخيص','treatment'=>'العلاج','prescription'=>'الوصفة','record_date'=>'التاريخ','__actions'=>'الإجراءات'], 'records', 'السجلات الطبية', ['record_date'=>'desc','id'=>'desc']);
 $rows=$records_table['rows'];
 ?>
 <?php render_page_heading('السجلات الطبية', 'التشخيصات والعلاجات والوصفات المرتبطة بكل مريض.', 'medical_records', ['label'=>'إضافة سجل طبي', 'path'=>'medical_records/create.php']); ?>

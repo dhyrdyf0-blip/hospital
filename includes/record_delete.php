@@ -6,7 +6,7 @@ if (!isset($delete_module,$modules[$delete_module])) show_error_page(404);
 if (!in_array($_SERVER['REQUEST_METHOD'],['GET','POST'],true)) {header('Allow: GET, POST');show_error_page(405);}
 $table=$modules[$delete_module];
 $id=filter_var($_GET['id'] ?? '',FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
-$s=$pdo->prepare("SELECT * FROM active_$table WHERE id=?");$s->execute([$id?:0]);$record=$s->fetch();
+$s=$pdo->prepare("SELECT * FROM `$table` WHERE archived_at IS NULL AND id=?");$s->execute([$id?:0]);$record=$s->fetch();
 if (!$record) render_error(404,'السجل غير موجود','تحقق من السجل أو راجع الأرشيف.');
 if ($table==='users' && (int)$id===(int)$_SESSION['user_id']) render_error(409,'لا يمكن أرشفة حسابك الحالي','استخدم صفحة الحساب لتحديث بياناته.');
 $return_path=$delete_module.'/'.($delete_module==='auth'?'users.php':'index.php');

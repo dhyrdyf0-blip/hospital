@@ -16,7 +16,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         if($action!=='restore')throw new DomainException('العملية غير صالحة.');
         if(($_POST['confirmation']??'')!=='استعادة')throw new DomainException('اكتب كلمة استعادة لتأكيد استبدال البيانات.');
         $password=is_string($_POST['current_password']??null)?$_POST['current_password']:'';
-        $s=$pdo->prepare('SELECT username FROM active_users WHERE id=?');$s->execute([$_SESSION['user_id']]);$username=$s->fetchColumn();
+        $s=$pdo->prepare('SELECT username FROM `users` WHERE archived_at IS NULL AND (id=?)');$s->execute([$_SESSION['user_id']]);$username=$s->fetchColumn();
         if(!$username||strlen($password)>4096||str_contains($password,"\0"))throw new DomainException('كلمة مرور المدير غير صحيحة.');
         $reauthentication=authenticate_user($pdo,$username,$password);
         if($reauthentication['retry_after']>0)throw new DomainException('محاولات تحقق كثيرة. انتظر انتهاء الحظر المؤقت.');

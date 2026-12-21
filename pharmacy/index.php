@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__.'/../includes/functions.php'; require_role(['admin','pharmacist']);
 if ($_SERVER['REQUEST_METHOD']==='POST') handle_record_creation('pharmacy');
-$page_title='الصيدلية'; require __DIR__.'/../includes/header.php'; $pharmacy_table=paginate_table($pdo, 'SELECT * FROM active_medicines', ['name'=>'الدواء','category'=>'التصنيف','quantity'=>'الكمية','unit_price'=>'سعر الوحدة','expiry_date'=>'الانتهاء','__actions'=>'الإجراءات'], 'pharmacy', 'المخزون', ['name'=>'asc','id'=>'asc']);
+$page_title='الصيدلية'; require __DIR__.'/../includes/header.php'; $pharmacy_table=paginate_table($pdo, 'SELECT * FROM `medicines` WHERE archived_at IS NULL', ['name'=>'الدواء','category'=>'التصنيف','quantity'=>'الكمية','unit_price'=>'سعر الوحدة','expiry_date'=>'الانتهاء','__actions'=>'الإجراءات'], 'pharmacy', 'المخزون', ['name'=>'asc','id'=>'asc']);
 $rows=$pharmacy_table['rows'];
 ?>
 <?php render_page_heading('الصيدلية وإدارة المخزون', 'الأدوية والكميات والأسعار وتواريخ الصلاحية.', 'pharmacy', ['label'=>'إضافة دواء', 'path'=>'pharmacy/create.php']); ?>

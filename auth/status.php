@@ -2,7 +2,7 @@
 require_once __DIR__.'/../includes/functions.php';
 require_role(['admin']);
 $id = filter_var($_GET['id'] ?? '', FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]);
-$statement = $pdo->prepare('SELECT id,full_name,username,role,is_active FROM active_users WHERE id=?');
+$statement = $pdo->prepare('SELECT id,full_name,username,role,is_active FROM `users` WHERE archived_at IS NULL AND (id=?)');
 $statement->execute([$id ?: 0]);
 $user = $statement->fetch();
 if (!$user) render_error(404, 'المستخدم غير موجود', 'تحقق من الحساب ثم عد إلى قائمة المستخدمين.');
@@ -13,9 +13,17 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
     $active = isset($_POST['is_active']) && is_string($_POST['is_active']) ? $_POST['is_active'] : '';
     if (!in_array($active, ['0','1'], true)) $error = 'حالة الحساب غير صحيحة.';
     else {
-        $pdo->prepare('UPDATE users SET is_active=? WHERE id=?')->execute([(int)$active,(int)$user['id']]);
-        flash($active==='1' ? 'تم تفعيل حساب المستخدم.' : 'تم تعطيل حساب المستخدم ومنع دخوله.');
-        redirect('auth/users.php');
+        try {
+            $pdo->beginTransaction();
+            $pdo->prepare('UPDATE users SET is_active=? WHERE id=? AND archived_at IS NULL')->execute([(int)$active,(int)$user['id']]);
+            audit_mutation($pdo, 'update', 'users', (int)$user['id']);
+            $pdo->commit();
+            flash($active==='1' ? 'تم تفعيل حساب المستخدم.' : 'تم تعطيل حساب المستخدم ومنع دخوله.');
+            redirect('auth/users.php');
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            $error = operation_error($exception, 'تعذر تغيير حالة الحساب.');
+        }
     }
 }
 $next_active = (int)$user['is_active']===1 ? 0 : 1;

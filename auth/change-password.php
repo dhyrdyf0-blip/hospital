@@ -2,7 +2,7 @@
 require_once __DIR__.'/../includes/functions.php';
 require_login();
 $error = '';
-$statement = $pdo->prepare('SELECT password,must_change_password FROM active_users WHERE id=?');
+$statement = $pdo->prepare('SELECT password,must_change_password FROM `users` WHERE archived_at IS NULL AND (id=?)');
 $statement->execute([$_SESSION['user_id']]);
 $account = $statement->fetch();
 if ($_SERVER['REQUEST_METHOD']==='POST') {
@@ -21,13 +21,17 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
     } else {
         try {
             // Compare the hash too: do not overwrite a concurrent administrator reset.
-            $statement = $pdo->prepare('UPDATE users SET password=?,must_change_password=0 WHERE id=? AND password=?');
+            $pdo->beginTransaction();
+            $statement = $pdo->prepare('UPDATE users SET password=?,must_change_password=0 WHERE id=? AND password=? AND archived_at IS NULL');
             $statement->execute([password_hash($password,PASSWORD_DEFAULT),$_SESSION['user_id'],$account['password']]);
             if ($statement->rowCount() !== 1) throw new RuntimeException('Concurrent password change.');
+            audit_mutation($pdo, 'update', 'users', (int)$_SESSION['user_id']);
+            $pdo->commit();
             reset_authentication();
             flash('تم تغيير كلمة المرور بنجاح. سجّل الدخول بكلمة المرور الجديدة.');
             redirect('auth/login.php');
         } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
             $error = operation_error($exception, 'تعذر تغيير كلمة المرور. أعد المحاولة.');
         }
     }

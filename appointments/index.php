@@ -4,7 +4,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') handle_record_creation('appointments');
 $page_title='المواعيد'; require __DIR__.'/../includes/header.php';
 
 
-$appointments_table=paginate_table($pdo, 'SELECT a.*,p.full_name patient,d.full_name doctor FROM active_appointments a JOIN active_patients p ON p.id=a.patient_id JOIN active_doctors d ON d.id=a.doctor_id', ['patient'=>'المريض','doctor'=>'الطبيب','appointment_date'=>'التاريخ','appointment_time'=>'الوقت','status'=>'الحالة','notes'=>'ملاحظات','__actions'=>'الإجراءات'], 'appointments', 'المواعيد', ['appointment_date'=>'desc','appointment_time'=>'desc','id'=>'desc']);
+$appointments_table=paginate_table($pdo, 'SELECT a.*,p.full_name patient,d.full_name doctor FROM `appointments` a JOIN `patients` p ON p.id=a.patient_id JOIN `doctors` d ON d.id=a.doctor_id WHERE a.archived_at IS NULL AND p.archived_at IS NULL AND d.archived_at IS NULL', ['patient'=>'المريض','doctor'=>'الطبيب','appointment_date'=>'التاريخ','appointment_time'=>'الوقت','status'=>'الحالة','notes'=>'ملاحظات','__actions'=>'الإجراءات'], 'appointments', 'المواعيد', ['appointment_date'=>'desc','appointment_time'=>'desc','id'=>'desc']);
 $rows=$appointments_table['rows'];
 ?>
 <?php render_page_heading('إدارة المواعيد', 'حجز المواعيد ومتابعة جدول الزيارات وحالتها.', 'appointments', ['label'=>'حجز موعد', 'path'=>'appointments/create.php']); ?>

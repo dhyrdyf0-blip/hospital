@@ -2,7 +2,7 @@
 require_once __DIR__.'/../includes/functions.php'; require_role(['admin','reception','doctor']);
 if ($_SERVER['REQUEST_METHOD']==='POST') handle_record_creation('patients');
 $page_title='إدارة المرضى'; require __DIR__.'/../includes/header.php';
-$patients_table=paginate_table($pdo, "SELECT * FROM active_patients", ['id'=>'#','patient_number'=>'رقم الملف','full_name'=>'اسم المريض','gender'=>'الجنس','birth_date'=>'تاريخ الميلاد','phone'=>'رقم الهاتف','address'=>'العنوان','blood_type'=>'فصيلة الدم','emergency_contact'=>'هاتف للطوارئ','created_at'=>'تاريخ الإضافة','__actions'=>'الإجراءات'], 'patients', 'ملفات المرضى', ['id'=>'desc']);
+$patients_table=paginate_table($pdo, "SELECT * FROM `patients` WHERE archived_at IS NULL", ['id'=>'#','patient_number'=>'رقم الملف','full_name'=>'اسم المريض','gender'=>'الجنس','birth_date'=>'تاريخ الميلاد','phone'=>'رقم الهاتف','address'=>'العنوان','blood_type'=>'فصيلة الدم','emergency_contact'=>'هاتف للطوارئ','created_at'=>'تاريخ الإضافة','__actions'=>'الإجراءات'], 'patients', 'ملفات المرضى', ['id'=>'desc']);
 $rows=$patients_table['rows'];
 ?>
 <?php render_page_heading('إدارة المرضى', 'ملفات المرضى وبيانات التواصل في سجل موحّد.', 'patients', ['label'=>'إضافة مريض', 'path'=>'patients/create.php']); ?>
