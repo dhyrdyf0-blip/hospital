@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__.'/functions.php';
+require_once __DIR__.'/rooms.php';
 $definitions=create_definitions();if(!isset($create_module,$definitions[$create_module]))show_error_page(404);$definition=$definitions[$create_module];require_role($definition['roles']);
 $fields=$definition['fields'];$values=recovery_values($create_module.'/create.php');$page_title=$definition['title'];
 $return=$create_module.'/'.($create_module==='auth'?'users.php':'index.php');$action=['laboratory'=>'request','admissions'=>'admit','billing'=>'invoice'][$create_module]??null;
@@ -12,9 +13,11 @@ require __DIR__.'/header.php';
 <label><?= e($spec[0]) ?>
 <?php if($spec[1]==='reference'||$spec[1]==='enum'):
     if($spec[1]==='reference'){
-        $where=$create_module==='admissions'&&$field==='room_id'?" AND status='available'":'';
-        $rows=$pdo->query('SELECT * FROM '.managed_table_sql($spec[2]).' WHERE archived_at IS NULL'.$where.' ORDER BY '.$spec[3].',id')->fetchAll();$options=[];
-        foreach($rows as $row)$options[$row['id']]=($spec[2]==='patients'?$row['patient_number'].' — ':'').$row[$spec[3]];
+        if($spec[2]==='rooms') $options=array_column(hospital_room_options($pdo),'label','id');
+        else {
+            $rows=$pdo->query('SELECT * FROM '.managed_table_sql($spec[2]).' WHERE archived_at IS NULL ORDER BY '.$spec[3].',id')->fetchAll();$options=[];
+            foreach($rows as $row)$options[$row['id']]=($spec[2]==='patients'?$row['patient_number'].' — ':'').$row[$spec[3]];
+        }
     }else $options=$spec[2];?>
 <select name="<?= e($field) ?>" required><option value="">اختر</option><?php foreach($options as $key=>$label):?><option value="<?= e($key) ?>"<?= (string)$value===(string)$key?' selected':'' ?>><?= e($label) ?></option><?php endforeach;?></select>
 <?php elseif($spec[1]==='textarea'):?><textarea name="<?= e($field) ?>" rows="4"<?= ($spec[3]??false)?' required':'' ?>><?= e($value) ?></textarea>

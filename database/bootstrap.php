@@ -66,4 +66,33 @@ function initialize_database(PDO $pdo): void {
     initialize_authentication($pdo);
     require_once __DIR__.'/../includes/data_management.php';
     initialize_data_management($pdo);
+    initialize_clinical_workflows($pdo);
+}
+
+// Version 4 is additive and resumable. MySQL DDL commits implicitly; each
+// migration component checks its own tables/columns/keys before creating them.
+// The marker is written only after all components finish under one named lock.
+function initialize_clinical_workflows(PDO $pdo): void {
+    if ($pdo->query('SELECT version FROM app_migrations WHERE version=4')->fetchColumn()) return;
+    $lock='hospital_workflows_'.substr(hash('sha256', DB_NAME),0,40);
+    $statement=$pdo->prepare('SELECT GET_LOCK(?,30)');
+    $statement->execute([$lock]);
+    if ((int)$statement->fetchColumn() !== 1) throw new RuntimeException('Clinical workflow migration lock unavailable.');
+    try {
+        if ($pdo->query('SELECT version FROM app_migrations WHERE version=4')->fetchColumn()) return;
+        require_once __DIR__.'/migrations/staff.php';
+        require_once __DIR__.'/migrations/rooms.php';
+        require_once __DIR__.'/migrations/clinical.php';
+        require_once __DIR__.'/migrations/prescriptions.php';
+        require_once __DIR__.'/migrations/billing.php';
+        hospital_staff_migrate($pdo);
+        hospital_rooms_migrate($pdo);
+        hospital_clinical_migrate($pdo);
+        hospital_prescriptions_migrate($pdo);
+        hospital_billing_migrate($pdo);
+        $pdo->exec('INSERT INTO app_migrations(version) VALUES(4)');
+    } finally {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$lock]);
+    }
 }

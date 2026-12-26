@@ -20,6 +20,9 @@ FIXED = {
     ".htaccess", "index.php", "config/.htaccess", "config/config.php",
     "config/database.php", "config/local.example.php", "database/.htaccess",
     "database/bootstrap.php", "database/schema.sql", "database/seed.sql",
+    "database/migrations/staff.php", "database/migrations/rooms.php",
+    "database/migrations/clinical.php", "database/migrations/prescriptions.php",
+    "database/migrations/billing.php",
 }
 GUARDS = {".htaccess", "config/.htaccess", "database/.htaccess", "includes/.htaccess"}
 ASSET_TYPES = {".css", ".js", ".svg", ".woff", ".woff2", ".png", ".jpg", ".jpeg",

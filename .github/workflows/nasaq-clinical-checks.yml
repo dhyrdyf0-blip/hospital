@@ -1,0 +1,64 @@
+name: Nasaq clinical workflow checks
+on:
+  push:
+    branches: [feature/nasaq-clinical-workflows]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated:
+    if: github.ref == 'refs/heads/feature/nasaq-clinical-workflows'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      mysql:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: NasaqIsolatedOnly123!
+          MARIADB_ROOT_HOST: "%"
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_USER: root
+      DB_PASS: NasaqIsolatedOnly123!
+      APP_INITIAL_ADMIN_PASSWORD: NasaqIsolatedAdminOnly123!
+      SHIFA_TEST_WRITES: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Install isolated PHP and browser test runtime
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends php-cli php-mysql php-mbstring
+          php -v
+          php -m | grep -E 'PDO|pdo_mysql|mbstring'
+          npm install --prefix "$RUNNER_TEMP/nasaq-node" playwright@1.56.1 --no-audit --no-fund
+          "$RUNNER_TEMP/nasaq-node/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/nasaq-node/node_modules/playwright" >> "$GITHUB_ENV"
+          echo "CHROMIUM_PATH=$(node -p "require('$RUNNER_TEMP/nasaq-node/node_modules/playwright').chromium.executablePath()")" >> "$GITHUB_ENV"
+      - name: Lint PHP, JavaScript and deployment allowlist (no network deployment)
+        run: |
+          find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l
+          find tests assets/js -type f \( -name '*.js' -o -name '*.cjs' \) -print0 | xargs -0 -n1 node --check
+          python3 .github/scripts/infinityfree_deploy.py --check
+      - name: Unit, portable bootstrap and migration checks
+        run: |
+          export APP_LOG_DIR="$RUNNER_TEMP/nasaq-private-logs"
+          php tests/portable-audit-unit.php
+          php tests/error-log-paths.php
+          php tests/billing-lines-unit.php
+          php tests/prescription-input.php
+          php tests/forms-reference-unit.php
+          php tests/prescription-database.php
+          php tests/database-bootstrap.php
+          export DB_NAME=hospital_portable_test_ci
+          php tests/infinityfree-portable.php
+      - name: Auth, all-role, workflow and responsive regression checks
+        run: node tests/authentication.cjs
+      - name: Clinical visit and prescription acceptance checks
+        if: always()
+        run: |
+          node tests/clinical.cjs

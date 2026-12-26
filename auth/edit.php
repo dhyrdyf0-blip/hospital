@@ -6,7 +6,7 @@ $statement = $pdo->prepare('SELECT id,full_name,username,role,is_active FROM `us
 $statement->execute([$id ?: 0]);
 $user = $statement->fetch();
 if (!$user) render_error(404, 'المستخدم غير موجود', 'تحقق من الحساب ثم عد إلى قائمة المستخدمين.');
-$roles = ['admin'=>'مدير النظام','doctor'=>'طبيب','reception'=>'استقبال','pharmacist'=>'صيدلي','accountant'=>'محاسب','lab'=>'مختبر'];
+$roles = hospital_role_labels();
 $error = '';
 if ($_SERVER['REQUEST_METHOD']==='POST') {
     verify_csrf();
@@ -33,6 +33,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             $pdo->beginTransaction();
             $pdo->prepare($sql.' WHERE id=? AND archived_at IS NULL')->execute($values);
             audit_mutation($pdo, 'update', 'users', (int)$user['id']);
+            hospital_sync_staff_account($pdo,(int)$user['id']);
             $pdo->commit();
             if ($password !== '' && (int)$user['id']===(int)$_SESSION['user_id']) {
                 reset_authentication();

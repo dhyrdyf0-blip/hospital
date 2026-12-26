@@ -1,3 +1,3 @@
 <?php
-$create_module='laboratory';
-require __DIR__.'/../includes/record_create_page.php';
+$clinical_module='laboratory';$clinical_mode='create';
+require __DIR__.'/../includes/clinical_form.php';

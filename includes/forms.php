@@ -10,7 +10,7 @@ function create_definitions(): array {
     $definitions['auth']=['table'=>'users','title'=>'إضافة مستخدم','roles'=>['admin'],'fields'=>[
         'full_name'=>['الاسم الكامل','text',150,true],'username'=>['اسم المستخدم','text',80,true],
         'password'=>['كلمة المرور','password',72,true],
-        'role'=>['الصلاحية','enum',['admin'=>'مدير','doctor'=>'طبيب','reception'=>'استقبال','pharmacist'=>'صيدلي','accountant'=>'محاسب','lab'=>'مختبر']]]];
+        'role'=>['الصلاحية','enum',hospital_role_labels()]]];
     foreach($definitions as $module=>&$definition)$definition['title']=['departments'=>'إضافة قسم','doctors'=>'إضافة طبيب','appointments'=>'حجز موعد','medical_records'=>'إضافة سجل طبي','laboratory'=>'طلب فحص','pharmacy'=>'إضافة دواء','admissions'=>'تنويم مريض','billing'=>'إنشاء فاتورة','patients'=>'إضافة مريض','auth'=>'إضافة مستخدم'][$module];unset($definition);
     unset($definitions['appointments']['fields']['status'],$definitions['laboratory']['fields']['status'],$definitions['laboratory']['fields']['result'],$definitions['admissions']['fields']['admission_date'],$definitions['admissions']['fields']['discharge_date']);
     return $definitions;
@@ -68,7 +68,9 @@ function handle_record_creation(string $module): never {
         }
         $table=$definition['table'];$columns=implode(',',array_keys($values));$marks=implode(',',array_fill(0,count($values),'?'));
         $pdo->prepare("INSERT INTO `$table` ($columns) VALUES ($marks)")->execute(array_values($values));
-        audit_mutation($pdo, 'create', $table, (int)$pdo->lastInsertId());
+        $newId=(int)$pdo->lastInsertId();
+        audit_mutation($pdo, 'create', $table, $newId);
+        if($module==='auth') hospital_sync_staff_account($pdo,$newId);
         if($module==='admissions') {
             $pdo->prepare("UPDATE rooms SET status='occupied' WHERE id=?")->execute([$values['room_id']]);
             audit_mutation($pdo, 'update', 'rooms', (int)$values['room_id']);

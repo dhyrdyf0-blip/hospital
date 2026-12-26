@@ -15,16 +15,25 @@
 <div class="account-name"><svg class="account-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span><?= e($_SESSION['name'] ?? '') ?></span></div>
 <div class="account-actions"><a class="account-security" href="<?= BASE_URL ?>/auth/change-password.php"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><span>تغيير كلمة المرور</span></a>
 <a class="logout" href="<?= BASE_URL ?>/auth/logout.php"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M9 12h9"/></svg><span>تسجيل الخروج</span></a></div></div><nav class="sidebar-links">
-<a href="<?= BASE_URL ?>/dashboard/index.php"<?= $current_page === 'dashboard' ? ' aria-current="page"' : '' ?>><svg class="nav-icon" aria-hidden="true"><use href="<?= BASE_URL ?>/assets/brand/navigation.svg#dashboard"></use></svg><span>لوحة التحكم</span></a>
-<a href="<?= BASE_URL ?>/patients/index.php"<?= $current_page === 'patients' ? ' aria-current="page"' : '' ?>><svg class="nav-icon" aria-hidden="true"><use href="<?= BASE_URL ?>/assets/brand/navigation.svg#patients"></use></svg><span>المرضى</span></a>
-<a href="<?= BASE_URL ?>/doctors/index.php"<?= $current_page === 'doctors' ? ' aria-current="page"' : '' ?>><svg class="nav-icon" aria-hidden="true"><use href="<?= BASE_URL ?>/assets/brand/navigation.svg#doctors"></use></svg><span>الأطباء</span></a>
-<a href="<?= BASE_URL ?>/departments/index.php"<?= $current_page === 'departments' ? ' aria-current="page"' : '' ?>><svg class="nav-icon" aria-hidden="true"><use href="<?= BASE_URL ?>/assets/brand/navigation.svg#departments"></use></svg><span>الأقسام</span></a>
-<a href="<?= BASE_URL ?>/appointments/index.php"<?= $current_page === 'appointments' ? ' aria-current="page"' : '' ?>><svg class="nav-icon" aria-hidden="true"><use href="<?= BASE_URL ?>/assets/brand/navigation.svg#appointments"></use></svg><span>المواعيد</span></a>
-<a href="<?= BASE_URL ?>/medical_records/index.php"<?= $current_page === 'medical_records' ? ' aria-current="page"' : '' ?>><svg class="nav-icon" aria-hidden="true"><use href="<?= BASE_URL ?>/assets/brand/navigation.svg#medical_records"></use></svg><span>السجلات الطبية</span></a>
-<a href="<?= BASE_URL ?>/laboratory/index.php"<?= $current_page === 'laboratory' ? ' aria-current="page"' : '' ?>><svg class="nav-icon" aria-hidden="true"><use href="<?= BASE_URL ?>/assets/brand/navigation.svg#laboratory"></use></svg><span>المختبر</span></a>
-<a href="<?= BASE_URL ?>/pharmacy/index.php"<?= $current_page === 'pharmacy' ? ' aria-current="page"' : '' ?>><svg class="nav-icon" aria-hidden="true"><use href="<?= BASE_URL ?>/assets/brand/navigation.svg#pharmacy"></use></svg><span>الصيدلية</span></a>
-<a href="<?= BASE_URL ?>/admissions/index.php"<?= $current_page === 'admissions' ? ' aria-current="page"' : '' ?>><svg class="nav-icon" aria-hidden="true"><use href="<?= BASE_URL ?>/assets/brand/navigation.svg#admissions"></use></svg><span>التنويم والغرف</span></a>
-<a href="<?= BASE_URL ?>/billing/index.php"<?= $current_page === 'billing' ? ' aria-current="page"' : '' ?>><svg class="nav-icon" aria-hidden="true"><use href="<?= BASE_URL ?>/assets/brand/navigation.svg#billing"></use></svg><span>الفواتير</span></a>
-<a href="<?= BASE_URL ?>/reports/index.php"<?= $current_page === 'reports' ? ' aria-current="page"' : '' ?>><svg class="nav-icon" aria-hidden="true"><use href="<?= BASE_URL ?>/assets/brand/navigation.svg#reports"></use></svg><span>التقارير</span></a>
-<?php if (($_SESSION['role'] ?? '')==='admin'): ?><a href="<?= BASE_URL ?>/auth/users.php"<?= $current_page === 'auth' ? ' aria-current="page"' : '' ?>><svg class="nav-icon" aria-hidden="true"><use href="<?= BASE_URL ?>/assets/brand/navigation.svg#auth"></use></svg><span>المستخدمون</span></a><?php endif; ?>
-<?php if (($_SESSION['role'] ?? '')==='admin'): ?><a href="<?= BASE_URL ?>/auth/errors.php"><span>سجل الأخطاء</span></a><?php endif; ?><?php if (($_SESSION['role'] ?? '')==='admin'): ?><a href="<?= BASE_URL ?>/admin/archive.php">الأرشيف والاستعادة</a><a href="<?= BASE_URL ?>/admin/audit.php">سجل التدقيق</a><a href="<?= BASE_URL ?>/admin/backups.php">النسخ الاحتياطي</a><?php endif; ?></nav></aside><main class="content"><?php show_flash(); ?>
+<?php
+$navigation=[
+    'dashboard'=>['لوحة التحكم','dashboard/index.php','dashboard'],
+    'patients'=>['المرضى','patients/index.php','patients'],
+    'doctors'=>['الطاقم الطبي','doctors/index.php','doctors'],
+    'departments'=>['الأقسام','departments/index.php','departments'],
+    'appointments'=>['المواعيد','appointments/index.php','appointments'],
+    'medical_records'=>['السجلات الطبية','medical_records/index.php','medical_records'],
+    'laboratory'=>['المختبر','laboratory/index.php','laboratory'],
+    'pharmacy'=>['الصيدلية','pharmacy/index.php','pharmacy'],
+    'admissions'=>['التنويم والغرف','admissions/index.php','admissions'],
+    'billing'=>['الفواتير','billing/index.php','billing'],
+    'reports'=>['التقارير','reports/index.php','reports'],
+    'auth'=>['المستخدمون','auth/users.php','auth'],
+];
+foreach($navigation as $navModule=>[$navLabel,$navPath,$navIcon]):
+if(!hospital_role_can($navModule,(string)$_SESSION['role']))continue;
+?>
+<a href="<?= e(BASE_URL.'/'.$navPath) ?>"<?= $current_page===$navModule?' aria-current="page"':''?>><svg class="nav-icon" aria-hidden="true"><use href="<?= e(BASE_URL.'/assets/brand/navigation.svg#'.$navIcon) ?>"></use></svg><span><?=e($navLabel)?></span></a>
+<?php endforeach; if(hospital_role_can('admin',(string)$_SESSION['role'])):?>
+<a href="<?= BASE_URL ?>/auth/errors.php"><span>سجل الأخطاء</span></a><a href="<?= BASE_URL ?>/admin/archive.php">الأرشيف والاستعادة</a><a href="<?= BASE_URL ?>/admin/audit.php">سجل التدقيق</a><a href="<?= BASE_URL ?>/admin/backups.php">النسخ الاحتياطي</a>
+<?php endif;?></nav></aside><main class="content"><?php show_flash(); ?>

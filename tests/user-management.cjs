@@ -57,6 +57,13 @@ const base = (process.env.SHIFA_BASE_URL || 'http://127.0.0.1/shifa_hospital').r
         await submit(admin);
         await login(member,renamed,oldPassword,false);
         await login(member,renamed,newPassword);
+        // Doctor accounts are created with pending profiles; complete one before clinical access.
+        await admin.goto(`${base}/doctors/index.php?doctors_q=${encodeURIComponent('اسم المستخدم المعدل')}`);
+        const doctorEdit=await admin.locator('a[href*="/doctors/edit.php?id="]').first().getAttribute('href');
+        await admin.goto(new URL(doctorEdit,base).href);
+        await choose(admin,'department_id',await admin.locator('[name="department_id"] option').nth(1).getAttribute('value'));
+        await choose(admin,'specialty_id',await admin.locator('[name="specialty_id"] option').nth(1).getAttribute('value'));
+        await submit(admin);
         assert.equal((await member.goto(`${base}/medical_records/index.php`)).status(),200);
         await admin.goto(`${base}/auth/edit.php?id=${id}`);
         await choose(admin,'role','reception');

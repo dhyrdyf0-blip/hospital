@@ -13,6 +13,10 @@ foreach ([['departments',['name'=>'QA EDIT DEPARTMENT']],['patients',['patient_n
  $ids[]=(int)$pdo->lastInsertId();
 }
 [$department,$p1,$p2,$d1,$d2,$medicine]=$ids;
+foreach ([[$d1,'qa_edit_doctor'],[$d2,'qa_edit_doctor2']] as [$doctorId,$username]) {
+ $pdo->prepare('INSERT INTO users(full_name,username,password,role) VALUES(?,?,?,?)')->execute([$username,$username,password_hash($argv[1],PASSWORD_DEFAULT),'doctor']);
+ $pdo->prepare('UPDATE doctors SET user_id=?,specialty_id=1,specialization=? WHERE id=?')->execute([(int)$pdo->lastInsertId(),'الطب العام',$doctorId]);
+}
 $pdo->prepare('INSERT INTO appointments(patient_id,doctor_id,appointment_date,appointment_time) VALUES(?,?,?,?)')->execute([$p1,$d1,'2030-01-01','10:00']);$appointment=(int)$pdo->lastInsertId();
 $pdo->prepare('INSERT INTO appointments(patient_id,doctor_id,appointment_date,appointment_time) VALUES(?,?,?,?)')->execute([$p2,$d1,'2030-01-01','11:00']);
 $pdo->prepare('INSERT INTO medical_records(patient_id,doctor_id,diagnosis) VALUES(?,?,?)')->execute([$p1,$d1,'تشخيص أولي']);$record=(int)$pdo->lastInsertId();
@@ -22,8 +26,8 @@ $pdo->prepare('INSERT INTO payments(invoice_id,amount) VALUES(?,20)')->execute([
 $pdo->exec("UPDATE rooms SET status=CASE WHEN id IN (1,3) THEN 'occupied' ELSE 'available' END");
 $pdo->prepare('INSERT INTO admissions(patient_id,room_id,admission_date) VALUES(?,1,?)')->execute([$p1,'2026-01-01']);$admission=(int)$pdo->lastInsertId();
 echo json_encode(compact('department','p1','p2','d1','d2','medicine','appointment','record','lab','invoice','admission'));
-`);
-const query=(sql,args=[])=>db('$s=$pdo->prepare($argv[1]);$s->execute(json_decode($argv[2],true));echo json_encode($s->fetchAll());',sql.replace(/\bFROM (users|departments|patients|doctors|lab_tests|medicines|rooms|appointments|medical_records|lab_requests|admissions|invoices|payments)\b/g,'FROM active_$1'),JSON.stringify(args));
+`,process.env.SHIFA_TEST_PASSWORD);
+const query=(sql,args=[])=>db('$s=$pdo->prepare($argv[1]);$s->execute(json_decode($argv[2],true));echo json_encode($s->fetchAll());',sql.replace(/\bFROM (users|departments|patients|doctors|lab_tests|medicines|rooms|appointments|medical_records|lab_requests|admissions|invoices|payments)\b/g,'FROM (SELECT * FROM $1 WHERE archived_at IS NULL) AS active_rows'),JSON.stringify(args));
 const base=process.env.SHIFA_BASE_URL;
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
@@ -44,7 +48,7 @@ const base=process.env.SHIFA_BASE_URL;
   };
   for(const [module,id,table,field,value] of [
    ['departments',fixtures.department,'departments','name','QA EDIT RENAMED'],
-   ['doctors',fixtures.d1,'doctors','full_name','طبيب معدل'],
+   ['doctors',fixtures.d1,'doctors','phone','0590000000'],
    ['appointments',fixtures.appointment,'appointments','notes','موعد معدل'],
    ['medical_records',fixtures.record,'medical_records','diagnosis','تشخيص معدل'],
    ['laboratory',fixtures.lab,'lab_requests','result','نتيجة معدلة'],
@@ -98,7 +102,7 @@ const base=process.env.SHIFA_BASE_URL;
   // Permission boundaries are checked with independent browser sessions.
   for(const [role,allowed,denied] of [['reception','patients','medical_records'],['doctor','medical_records','departments'],['pharmacist','pharmacy','patients'],['lab','laboratory','billing'],['accountant','billing','doctors']]) {
    const username='qa_edit_'+role;
-   db('$pdo->prepare("INSERT INTO users(full_name,username,password,role) VALUES(?,?,?,?)")->execute([$argv[1],$argv[1],password_hash($argv[2],PASSWORD_DEFAULT),$argv[3]]);echo "true";',username,process.env.SHIFA_TEST_PASSWORD,role);
+   if(role!=='doctor') db('$pdo->prepare("INSERT INTO users(full_name,username,password,role) VALUES(?,?,?,?)")->execute([$argv[1],$argv[1],password_hash($argv[2],PASSWORD_DEFAULT),$argv[3]]);echo "true";',username,process.env.SHIFA_TEST_PASSWORD,role);
    const context=await browser.newContext();const member=await context.newPage();await login(member,username);
    const ids={patients:fixtures.p1,medical_records:fixtures.record,pharmacy:fixtures.medicine,laboratory:fixtures.lab,billing:fixtures.invoice,departments:fixtures.department,doctors:fixtures.d1};
    assert.equal((await member.goto(`${base}/${allowed}/edit.php?id=${ids[allowed]}`)).status(),200);

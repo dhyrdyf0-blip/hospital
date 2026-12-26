@@ -1,15 +1,24 @@
 <?php
-require_once __DIR__.'/../includes/functions.php'; require_role(['admin','doctor','lab']);
+require_once __DIR__.'/../includes/functions.php';
+require_once __DIR__.'/../includes/clinical.php';
+require_role(['admin','doctor','lab']);
+$doctor=clinical_require_doctor($pdo);
+$scope=$doctor?' AND lr.doctor_id='.(int)$doctor['id']:'';
 if ($_SERVER['REQUEST_METHOD']==='POST') {
     verify_csrf();
-    if(($_POST['action']??'')==='request')handle_record_creation('laboratory');
+    if(($_POST['action']??'')==='request')clinical_create_post('laboratory');
     if(($_POST['action']??'')!=='result')render_error(400,'عملية غير صالحة','استخدم النموذج المخصص.');
     $id=filter_var($_POST['request_id']??'',FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);if(!$id)render_error(400,'طلب غير صالح','اختر طلب فحص صحيحًا.');
     $fields=['result'=>['نتيجة الفحص','textarea',65535,true]];
     try{
         $values=validate_form_fields($pdo,$fields,$_POST);$pdo->beginTransaction();
-        $s=$pdo->prepare('SELECT status FROM `lab_requests` WHERE archived_at IS NULL AND (id=?) FOR UPDATE');$s->execute([$id]);$status=$s->fetchColumn();
-        if(!$status||$status==='cancelled')throw new DomainException('طلب الفحص غير متاح لتسجيل نتيجة.');
+        $request=clinical_record($pdo,'laboratory',(int)$id,true);
+        lock_form_references($pdo,record_edit_definitions()['laboratory']['fields'],$request);
+        if (!empty($request['visit_id'])) {
+            $visit=clinical_visit($pdo,(int)$request['visit_id'],true);
+            if ((int)$visit['patient_id']!==(int)$request['patient_id'] || (int)$visit['doctor_id']!==(int)$request['doctor_id']) throw new DomainException('طلب الفحص لا يطابق الزيارة.');
+        }
+        if($request['status']==='cancelled')throw new DomainException('طلب الفحص غير متاح لتسجيل نتيجة.');
         $pdo->prepare("UPDATE lab_requests SET result=?,status='completed' WHERE id=?")->execute([$values['result'],$id]);
         audit_mutation($pdo, 'update', 'lab_requests', (int)$id);
         $pdo->commit();flash('تم حفظ نتيجة الفحص.');redirect('laboratory/index.php');
@@ -17,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
 }
 $page_title='المختبر'; require __DIR__.'/../includes/header.php';
 
-$laboratory_table=paginate_table($pdo, 'SELECT lr.*,p.full_name patient,d.full_name doctor,t.test_name FROM `lab_requests` lr JOIN `patients` p ON p.id=lr.patient_id JOIN `doctors` d ON d.id=lr.doctor_id JOIN `lab_tests` t ON t.id=lr.test_id WHERE lr.archived_at IS NULL AND p.archived_at IS NULL AND d.archived_at IS NULL AND t.archived_at IS NULL', ['patient'=>'المريض','test_name'=>'الفحص','doctor'=>'الطبيب','status'=>'الحالة','result'=>'النتيجة والإجراءات'], 'laboratory', 'طلبات الفحص', ['request_date'=>'desc','id'=>'desc']);
+$laboratory_table=paginate_table($pdo, 'SELECT lr.*,p.full_name patient,d.full_name doctor,t.test_name FROM `lab_requests` lr JOIN `patients` p ON p.id=lr.patient_id JOIN `doctors` d ON d.id=lr.doctor_id JOIN `lab_tests` t ON t.id=lr.test_id WHERE lr.archived_at IS NULL AND p.archived_at IS NULL AND d.archived_at IS NULL AND t.archived_at IS NULL'.$scope, ['patient'=>'المريض','test_name'=>'الفحص','doctor'=>'الطبيب','status'=>'الحالة','result'=>'النتيجة والإجراءات'], 'laboratory', 'طلبات الفحص', ['request_date'=>'desc','id'=>'desc']);
 $rows=$laboratory_table['rows'];
 ?>
 <?php render_page_heading('المختبر والفحوصات', 'طلبات الفحوصات ونتائجها في مكان واحد.', 'laboratory', ['label'=>'طلب فحص', 'path'=>'laboratory/create.php']); ?>

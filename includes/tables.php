@@ -9,7 +9,7 @@ function table_expression(PDO $pdo, string $field): string {
     $column = 'grid_data.`'.$field.'`';
     $labels = [];
     if ($field === 'status') foreach (status_definitions() as $key=>$definition) $labels[$key] = $definition[1];
-    if ($field === 'role') foreach (['admin','doctor','reception','pharmacist','accountant','lab'] as $role) $labels[$role] = display_label($role);
+    if ($field === 'role') foreach (hospital_role_labels() as $role=>$label) $labels[$role] = $label;
     if ($field === 'gender') $labels = ['male'=>'ذكر','female'=>'أنثى'];
     if ($field === 'is_active') $labels = ['1'=>'فعال','0'=>'موقوف'];
     if (!$labels) return $column;
@@ -61,7 +61,7 @@ function paginate_table(PDO $pdo, string $sql, array $columns, string $prefix, s
 }
 
 function table_query_state(): array {
-    return array_filter($_GET, fn($value, $key)=>is_string($value) && ($key==='module' || (bool)preg_match('/^[a-z]+_(q|sort|dir|size|page)$/', $key)), ARRAY_FILTER_USE_BOTH);
+    return array_filter($_GET, fn($value, $key)=>is_string($value) && (in_array($key,['module','specialty_id'],true) || (bool)preg_match('/^[a-z]+_(q|sort|dir|size|page)$/', $key)), ARRAY_FILTER_USE_BOTH);
 }
 
 function table_url(array $table, array $changes): string {

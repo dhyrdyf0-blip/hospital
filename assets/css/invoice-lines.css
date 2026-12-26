@@ -1,0 +1,12 @@
+.invoice-items { min-width:0; margin:0; padding:14px; border:1px solid var(--line); border-radius:8px; }
+.invoice-items legend { padding:0 7px; font-weight:700; }
+.invoice-line { padding:12px; margin-block-end:12px; background:var(--bg); border:1px solid var(--line); border-radius:8px; }
+.invoice-line label { min-width:0; }
+.invoice-line output { display:block; margin-block-start:10px; overflow-wrap:anywhere; font-weight:700; }
+.invoice-items .form-actions { align-items:center; justify-content:space-between; }
+.invoice-items [data-invoice-total] { display:inline-block; }
+.invoice-items button:disabled { opacity:.55; cursor:not-allowed; }
+@media(max-width:450px) {
+  .invoice-items,.invoice-line { padding:9px; }
+  .invoice-items .form-actions strong { width:100%; }
+}

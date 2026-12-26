@@ -11,7 +11,8 @@ const root = path.resolve(__dirname,'..');
 const database = 'hospital_auth_test_'+randomBytes(6).toString('hex');
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(),'hospital-auth-'));
 const php = process.env.SHIFA_PHP || 'php';
-const environment = {...process.env, DB_NAME:database, APP_LOG_DIR:path.join(temporary,'private-logs')};
+const initialPassword='Synthetic!'+randomBytes(12).toString('hex')+'Aa1';
+const environment = {...process.env, DB_NAME:database, APP_INITIAL_ADMIN_PASSWORD:initialPassword, APP_BASE_URL:'/shifa_hospital', APP_LOG_DIR:path.join(temporary,'private-logs')};
 const runPHP = (code,...args)=>execFileSync(php,['-r',code,...args],{cwd:root,env:environment,encoding:'utf8'});
 const sql = statement=>runPHP('require "config/database.php"; $pdo->exec($argv[1]);',statement);
 const pause = ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -50,11 +51,11 @@ const pause = ms=>new Promise(resolve=>setTimeout(resolve,ms));
   };
   for(let i=1;i<=5;i++) assert.equal((await login(page,'admin','wrong-password')).status(),i===5?429:200);
   const separate=await browser.newContext();const other=await separate.newPage();
-  const blocked=await login(other,'ADMIN','Admin@123');
+  const blocked=await login(other,'ADMIN',initialPassword);
   assert.equal(blocked.status(),429,'Account limit persists across sessions and username casing');
   assert(Number(blocked.headers()['retry-after'])>0);
   sql('UPDATE login_limits SET blocked_until=0, window_start=UNIX_TIMESTAMP()-901');
-  const accepted=await login(page,'admin','Admin@123');
+  const accepted=await login(page,'admin',initialPassword);
   assert.equal(accepted.status(),302);
   assert(accepted.headers().location.endsWith('/auth/change-password.php'));
   await page.goto(`${base}/patients/create.php`);
@@ -66,19 +67,19 @@ const pause = ms=>new Promise(resolve=>setTimeout(resolve,ms));
   const newPassword='Strong!'+randomBytes(12).toString('hex')+'A7';
   for(const form of [
    {current_password:'wrong',password:newPassword,password_confirmation:newPassword},
-   {current_password:'Admin@123',password:'weak',password_confirmation:'weak'},
-   {current_password:'Admin@123',password:newPassword,password_confirmation:'mismatch'}
+   {current_password:initialPassword,password:'weak',password_confirmation:'weak'},
+   {current_password:initialPassword,password:newPassword,password_confirmation:'mismatch'}
   ]) {
    const response=await page.request.post(`${base}/auth/change-password.php`,{form:{csrf:token,...form}});
    assert((await response.text()).includes('alert danger'));
   }
-  assert.equal((await page.request.post(`${base}/auth/change-password.php`,{form:{current_password:'Admin@123',password:newPassword,password_confirmation:newPassword}})).status(),419);
-  await login(other,'admin','Admin@123'); // Second active session must be revoked by the change.
-  const saved=await page.request.post(`${base}/auth/change-password.php`,{form:{csrf:token,current_password:'Admin@123',password:newPassword,password_confirmation:newPassword},maxRedirects:0});
+  assert.equal((await page.request.post(`${base}/auth/change-password.php`,{form:{current_password:initialPassword,password:newPassword,password_confirmation:newPassword}})).status(),419);
+  await login(other,'admin',initialPassword); // Second active session must be revoked by the change.
+  const saved=await page.request.post(`${base}/auth/change-password.php`,{form:{csrf:token,current_password:initialPassword,password:newPassword,password_confirmation:newPassword},maxRedirects:0});
   assert(saved.headers().location.endsWith('/auth/login.php'));
   await other.goto(`${base}/dashboard/index.php`);
   assert(other.url().endsWith('/auth/login.php'),'Other session revoked after password replacement');
-  assert.equal((await login(page,'admin','Admin@123')).status(),200,'Old password rejected');
+  assert.equal((await login(page,'admin',initialPassword)).status(),200,'Old password rejected');
   const signedIn=await login(page,'admin',newPassword);
   assert(signedIn.headers().location.endsWith('/dashboard/index.php'));
   await page.goto(`${base}/dashboard/index.php`);
@@ -97,13 +98,29 @@ const pause = ms=>new Promise(resolve=>setTimeout(resolve,ms));
   for(let i=0;i<30;i++) assert.equal((await login(page,'unknown-'+i,'bad')).status(),i===29?429:200);
   assert.equal((await login(other,'admin',newPassword)).status(),429,'IP limit blocks attempts to other accounts');
   sql('DELETE FROM login_limits');
-  // Required existing suites execute against this same isolated server using the changed password.
-  for(const suite of ['user-management.cjs','record-editing.cjs','record-deletion.cjs','visual-identity.cjs','error-pages.cjs','data-management.cjs']) {
-   await new Promise((resolve,reject)=>{
-    const child=spawn(process.execPath,[path.join(__dirname,suite)],{cwd:root,env:{...environment,SHIFA_BASE_URL:base,SHIFA_TEST_PASSWORD:newPassword,SHIFA_TEST_WRITES:'1'},stdio:['ignore','pipe','pipe']});
+  // Synthetic records for pagination and searchable-selection tests. The fixture
+  // uses a linked and complete clinician, not an unqualified legacy record.
+  runPHP(String.raw`require "config/database.php";
+  $pdo->prepare("INSERT INTO users(full_name,username,password,role) VALUES(?,?,?,?)")->execute(["طبيب فرز تجريبي","qa_pagination_doctor",password_hash($argv[1],PASSWORD_DEFAULT),"doctor"]);
+  $uid=(int)$pdo->lastInsertId();
+  $pdo->prepare("INSERT INTO doctors(user_id,department_id,full_name,specialty_id,specialization) VALUES(?,1,?,1,?)")->execute([$uid,"طبيب فرز تجريبي","الطب العام"]);
+  $did=(int)$pdo->lastInsertId();
+  for($i=1;$i<=55;$i++){
+      $pdo->prepare("INSERT INTO patients(patient_number,full_name,gender) VALUES(?,?,?)")->execute(["QA-PAG-".str_pad((string)$i,3,"0",STR_PAD_LEFT),"مريض تجريبي ".$i,"male"]);
+  }
+  $pid=(int)$pdo->lastInsertId();
+  $pdo->prepare("INSERT INTO patients(patient_number,full_name,gender) VALUES(?,?,'male')")->execute(["QA-ARABIC","أَحْمَد اختبار"]);
+  $pdo->prepare("INSERT INTO appointments(patient_id,doctor_id,appointment_date,appointment_time,notes) VALUES(?,?,?,?,?)")->execute([$pid,$did,"2036-07-15","08:15","موعد خارج الحد القديم"]);
+  `,newPassword);
+  // Each browser suite uses this same disposable instance. Collect every failure
+  // rather than skipping later regressions after the first error.
+  const suiteFailures=[];
+  for(const suite of ['staff-roles.cjs','user-management.cjs','record-editing.cjs','record-deletion.cjs','billing-workflow.cjs','prescription-workflow.cjs','visual-identity.cjs','error-pages.cjs','data-management.cjs','searchable-selects.cjs','table-pagination.cjs','form-select-invalidation.cjs','forms-rooms.cjs']) {
+   try { await new Promise((resolve,reject)=>{
+    const child=spawn(process.execPath,[path.join(__dirname,suite)],{cwd:root,env:{...environment,SHIFA_BASE_URL:base,SHIFA_TEST_PASSWORD:newPassword,SHIFA_TEST_WRITES:'1',SHIFA_EXPECT_FIXTURES:'1'},stdio:['ignore','pipe','pipe']});
     let output='';child.stdout.on('data',data=>output+=data);child.stderr.on('data',data=>output+=data);
     child.on('error',reject);child.on('exit',code=>code===0?(process.stdout.write(output),resolve()):reject(new Error(output)));
-   });
+   }); } catch(error) { console.error('FAIL '+suite+'\n'+error.message); suiteFailures.push(suite); }
   }
   await login(page,'admin',newPassword);
   const logDirectory=environment.APP_LOG_DIR;
@@ -118,6 +135,7 @@ const pause = ms=>new Promise(resolve=>setTimeout(resolve,ms));
    fs.unlinkSync(logDirectory);
    fs.renameSync(logDirectory+'-saved',logDirectory);
   }
+  assert.deepEqual(suiteFailures,[],'Failed browser regression suites');
   console.log('PASS: fresh forced change, account/IP limits across sessions, lock expiry, blocked writes, password policy/current-password/confirmation/CSRF, old credential rejection, session revocation, idle timeout and cookie protections.');
  } finally {
   if(browser)await browser.close();

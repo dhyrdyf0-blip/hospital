@@ -6,7 +6,7 @@ function insist(bool $ok, string $description): void {
     if (!$ok) throw new RuntimeException($description);
 }
 insist($pdo->query("SELECT setting_value FROM app_settings WHERE setting_key='audit_backend'")->fetchColumn()==='php','PHP audit mode');
-insist((int)$pdo->query("SELECT COUNT(*) FROM app_migrations")->fetchColumn()===3, 'All three migrations');
+insist((int)$pdo->query("SELECT COUNT(*) FROM app_migrations")->fetchColumn()===4, 'All four migrations');
 insist((int)$pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='VIEW'")->fetchColumn()===0, 'No views');
 insist((int)$pdo->query("SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=DATABASE()")->fetchColumn()===0, 'No triggers');
 $_SESSION['user_id']=(int)$pdo->query("SELECT id FROM users WHERE username='admin'")->fetchColumn();
