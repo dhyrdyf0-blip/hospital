@@ -5,7 +5,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 assert.equal(process.env.SHIFA_TEST_WRITES,'1');
 assert(/^hospital_auth_test_[a-f0-9]+$/.test(process.env.DB_NAME||''));
 const db=(code,...args)=>JSON.parse(execFileSync(process.env.SHIFA_PHP||'php',['-r','require "config/database.php"; '+code,...args],{cwd:require('node:path').resolve(__dirname,'..'),encoding:'utf8'}));
-const query=(sql,args=[])=>db('$s=$pdo->prepare($argv[1]);$s->execute(json_decode($argv[2],true));echo json_encode($s->fetchAll());',sql.replace(/\bFROM (users|departments|patients|doctors|lab_tests|medicines|rooms|appointments|medical_records|lab_requests|admissions|invoices|payments)\b/g,'FROM active_$1'),JSON.stringify(args));
+const query=(sql,args=[])=>db('$s=$pdo->prepare($argv[1]);$s->execute(json_decode($argv[2],true));echo json_encode($s->fetchAll());',sql.replace(/\bFROM (users|departments|patients|doctors|lab_tests|medicines|rooms|appointments|medical_records|lab_requests|admissions|invoices|payments)\b/g,'FROM (SELECT * FROM $1 WHERE archived_at IS NULL) AS active_rows'),JSON.stringify(args));
 const fixtures=db(String.raw`
 function fixture(PDO $pdo,string $table,array $values): int {
  $pdo->prepare('INSERT INTO '.$table.' ('.implode(',',array_keys($values)).') VALUES ('.implode(',',array_fill(0,count($values),'?')).')')->execute(array_values($values));

@@ -50,7 +50,8 @@ document.addEventListener('DOMContentLoaded', () => {
             maxItems: 1,
             maxOptions: 100,
             closeAfterSelect: true,
-            selectOnTab: true,
+            // Moving keyboard focus is not accepting a search result. Enter/click do.
+            selectOnTab: false,
             hideSelected: false,
             placeholder: 'اكتب للبحث والاختيار…',
             searchField: ['searchText'],
@@ -65,6 +66,55 @@ document.addEventListener('DOMContentLoaded', () => {
                 this.dropdown_content.removeAttribute('aria-labelledby');
                 this.dropdown_content.setAttribute('aria-label', `خيارات ${name}`);
                 select.setAttribute('aria-hidden', 'true');
+                const widget = this;
+                const feedback = document.createElement('span');
+                feedback.id = `${select.id}-selection-message`;
+                feedback.className = 'select-validation-hint';
+                feedback.setAttribute('role','status');
+                feedback.hidden = true;
+                this.wrapper.insertAdjacentElement('afterend', feedback);
+                this.focus_node.setAttribute('aria-describedby',
+                    [this.focus_node.getAttribute('aria-describedby'),feedback.id].filter(Boolean).join(' '));
+                const showSelectionError = () => {
+                    feedback.textContent = 'اختر نتيجة من القائمة.';
+                    feedback.hidden = false;
+                    widget.focus_node.setAttribute('aria-invalid', 'true');
+                };
+                const clearSelectionError = () => {
+                    feedback.hidden = true;
+                    widget.focus_node.removeAttribute('aria-invalid');
+                };
+                // The visible search and submitted ID are different things. Clear an old
+                // selection synchronously on user input, before TomSelect's debounced search.
+                // Do not restore the old ID when the dropdown is dismissed.
+                this.control_input.addEventListener('input', () => {
+                    const typed = widget.control_input.value;
+                    if (widget.items.length) {
+                        widget.clear();
+                        // Clearing the selected item may reset the search box; keep the query.
+                        widget.control_input.value = typed;
+                    }
+                    // If an optional selector has an unresolved text query, explicitly
+                    // reject that as well. Actual option selection clears this flag.
+                    select.setCustomValidity(typed.trim() ? 'اختر نتيجة من القائمة.' : '');
+                    if (typed.trim()) showSelectionError();
+                    else clearSelectionError();
+                    widget.refreshState();
+                }, true);
+                this.on('item_add', () => {
+                    select.setCustomValidity('');
+                    clearSelectionError();
+                });
+                // Native validation remains active, but focus the visible control instead
+                // of allowing the browser to focus a visually hidden required select.
+                select.addEventListener('invalid', event => {
+                    event.preventDefault();
+                    showSelectionError();
+                    if (!select.form || select.form.querySelector(':invalid')===select) widget.focus();
+                });
+                this.on('change', () => {
+                    if (select.validity.valid) clearSelectionError();
+                });
             },
             render: {
                 no_results(data, escape) {

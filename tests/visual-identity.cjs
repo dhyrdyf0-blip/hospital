@@ -64,7 +64,7 @@ const pages = ['dashboard', 'patients', 'doctors', 'departments', 'appointments'
                     const listUrl = page.url();
                     await page.locator('.page-heading .page-action').click();
                     assert(page.url().endsWith('/create.php'), `${module} explicit create button`);
-                    assert.equal(await page.locator('.form-page .form-grid').count(), 1, `${module} separate form`);
+                    assert.equal(await page.locator('.form-page form.form-grid').count(), 1, `${module} separate form`);
                     assert.equal(await page.locator('.table-wrap').count(), 0, `${module} form does not contain list`);
                     assert.equal(await page.locator('input[name="csrf"]').count(), 1, `${module} CSRF token`);
                     assert.equal(await page.locator('input[name="csrf"]').inputValue().then(value => value.length > 0), true);

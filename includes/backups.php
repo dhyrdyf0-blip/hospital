@@ -30,7 +30,7 @@ function create_database_backup(PDO $pdo): string {
     $pdo->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');$pdo->beginTransaction();
     try{
         $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY,false);
-        foreach(managed_tables() as $table){
+        foreach(backup_tables() as $table){
             $tables[$table]=[];$statement=$pdo->query("SELECT * FROM `$table` ORDER BY id");
             try{
                 while($row=$statement->fetch()){
@@ -57,9 +57,9 @@ function validate_database_backup(PDO $pdo,string $contents): array {
     if(!is_array($wrapper)||($wrapper['format']??'')!=='shifa-backup-v1'||!is_string($wrapper['payload']??null)||!is_string($wrapper['hmac']??null)||!hash_equals(hash_hmac('sha256',$wrapper['payload'],backup_signing_key()),$wrapper['hmac']))throw new DomainException('توقيع النسخة غير صالح أو أُنشئت على تثبيت آخر.');
     $decoded=base64_decode($wrapper['payload'],true);if($decoded===false)throw new DomainException('ملف النسخة غير صالح.');
     try{$data=json_decode($decoded,true,64,JSON_THROW_ON_ERROR);}catch(JsonException $e){throw new DomainException('محتوى النسخة غير صالح.');}
-    if(!is_array($data)||($data['schema_version']??null)!==(int)$pdo->query('SELECT MAX(version) FROM app_migrations')->fetchColumn()||!is_array($data['tables']??null)||array_keys($data['tables'])!==managed_tables())throw new DomainException('إصدار النسخة أو جداولها لا تتوافق مع هذا التثبيت.');
+    if(!is_array($data)||($data['schema_version']??null)!==(int)$pdo->query('SELECT MAX(version) FROM app_migrations')->fetchColumn()||!is_array($data['tables']??null)||array_keys($data['tables'])!==backup_tables())throw new DomainException('إصدار النسخة أو جداولها لا تتوافق مع هذا التثبيت.');
     $hasAdmin=false;$total=0;
-    foreach(managed_tables() as $table){
+    foreach(backup_tables() as $table){
         $rows=$data['tables'][$table];if(!is_array($rows)||!array_is_list($rows))throw new DomainException('صفوف النسخة غير صالحة.');
         $total+=count($rows);if($total>100000)throw new DomainException('عدد السجلات يتجاوز الحد المسموح.');
         $columns=$pdo->query("SHOW COLUMNS FROM `$table`")->fetchAll(PDO::FETCH_COLUMN);$seen=[];
@@ -78,10 +78,10 @@ function restore_database_backup(PDO $pdo,string $contents): string {
     if((int)$s->fetchColumn()!==1)throw new DomainException('استعادة أخرى قيد التنفيذ. حاول لاحقًا.');
     try{
         $pdo->beginTransaction();
-        foreach(managed_tables() as $table)$pdo->query("SELECT id FROM `$table` ORDER BY id FOR UPDATE")->fetchAll();
+        foreach(backup_tables() as $table)$pdo->query("SELECT id FROM `$table` ORDER BY id FOR UPDATE")->fetchAll();
         $pdo->exec('SET @app_audit_suspended=1');
-        foreach(array_reverse(managed_tables()) as $table)$pdo->exec("DELETE FROM `$table`");
-        foreach(managed_tables() as $table){
+        foreach(array_reverse(backup_tables()) as $table)$pdo->exec("DELETE FROM `$table`");
+        foreach(backup_tables() as $table){
             $rows=$data['tables'][$table];if(!$rows)continue;
             $columns=array_keys($rows[0]);$names=implode(',',array_map(static fn($name)=>'`'.$name.'`',$columns));$marks=implode(',',array_fill(0,count($columns),'?'));
             $insert=$pdo->prepare("INSERT INTO `$table` ($names) VALUES ($marks)");foreach($rows as $row)$insert->execute(array_values($row));

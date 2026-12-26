@@ -34,7 +34,7 @@ const base=process.env.SHIFA_BASE_URL;
   assert.equal(query('SELECT archived_at FROM patients WHERE id=?',[id])[0].archived_at,null);
   assert.equal((await page.request.post(`${base}/patients/delete.php?id=${id}`,{form:{csrf:'bad'}})).status(),419);
   response=await page.request.post(`${base}/patients/delete.php?id=${id}`,{form:{csrf},maxRedirects:0});assert.equal(response.status(),302);
-  assert(query('SELECT archived_at FROM patients WHERE id=?',[id])[0].archived_at);assert.equal(query('SELECT id FROM active_patients WHERE id=?',[id]).length,0);
+  assert(query('SELECT archived_at FROM patients WHERE id=?',[id])[0].archived_at);assert.equal(query('SELECT id FROM patients WHERE archived_at IS NULL AND id=?',[id]).length,0);
   assert.equal((await page.goto(`${base}/patients/edit.php?id=${id}`)).status(),404);
   csrf=await token('admin/archive.php?module=patients');
   page.once('dialog',dialog=>dialog.dismiss());await page.getByRole('button',{name:`استعادة السجل ${id}`,exact:true}).click();assert(await page.getByRole('button',{name:`استعادة السجل ${id}`,exact:true}).isEnabled());assert(query('SELECT archived_at FROM patients WHERE id=?',[id])[0].archived_at);

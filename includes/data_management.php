@@ -1,6 +1,15 @@
 <?php
-function managed_tables(): array {
+function baseline_managed_tables(): array {
     return ['users','departments','patients','doctors','lab_tests','medicines','rooms','appointments','medical_records','lab_requests','admissions','invoices','payments'];
+}
+// The original tables are used for the historical v3 bootstrap and trigger count.
+function managed_tables(): array {
+    return ['users','departments','specialties','patients','doctors','staff_profiles','lab_tests','medicines','rooms','appointments','visits','medical_records','lab_requests','admissions','invoices','payments'];
+}
+// Dependent, immutable line/movement records are included in backup/restore,
+// but are not separately archivable. Dependency order matters.
+function backup_tables(): array {
+    return array_merge(managed_tables(), ['prescriptions','prescription_items','medicine_stock_movements','invoice_items']);
 }
 function managed_table_sql(string $table): string {
     if (!in_array($table, managed_tables(), true)) throw new InvalidArgumentException('Invalid table.');
@@ -15,13 +24,13 @@ function audit_mutation(PDO $pdo, string $action, string $table, int $id): void 
     } elseif ($backend === false) {
         // Legacy deployments must still have all of their original audit triggers.
         $legacy = (int)$pdo->query("SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=DATABASE() AND LEFT(TRIGGER_NAME,6)='audit_'")->fetchColumn();
-        if ($legacy !== 3 * count(managed_tables())) throw new RuntimeException('Legacy audit triggers are missing; refusing an unaudited write.');
+        if ($legacy !== 3 * count(baseline_managed_tables())) throw new RuntimeException('Legacy audit triggers are missing; refusing an unaudited write.');
     } else {
         throw new RuntimeException('Unknown audit backend.');
     }
 }
 function managed_modules(): array {
-    return ['patients'=>'patients','doctors'=>'doctors','departments'=>'departments','appointments'=>'appointments','medical_records'=>'medical_records','laboratory'=>'lab_requests','pharmacy'=>'medicines','admissions'=>'admissions','billing'=>'invoices','auth'=>'users'];
+    return ['patients'=>'patients','doctors'=>'doctors','departments'=>'departments','appointments'=>'appointments','medical_records'=>'medical_records','laboratory'=>'lab_requests','pharmacy'=>'medicines','admissions'=>'admissions','billing'=>'invoices','auth'=>'users','staff_profiles'=>'staff_profiles','specialties'=>'specialties','visits'=>'visits'];
 }
 function audit_event(PDO $pdo, string $action, string $entity, ?int $id=null): void {
     $pdo->prepare('INSERT INTO audit_events(actor_id,actor_name,action,entity,record_id) VALUES(?,?,?,?,?)')->execute([$_SESSION['user_id'] ?? null,$_SESSION['name'] ?? null,$action,$entity,$id]);
@@ -39,7 +48,7 @@ function initialize_data_management(PDO $pdo): void {
         $pdo->prepare("INSERT IGNORE INTO app_settings VALUES('security_epoch',?)")->execute([bin2hex(random_bytes(16))]);
         $existingTriggers = $pdo->query("SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=DATABASE() AND LEFT(TRIGGER_NAME, 6)='audit_'")->fetchColumn();
         if ((int)$existingTriggers > 0) throw new RuntimeException('Partially applied legacy audit migration; use a fresh database or complete migration on a compatible host.');
-        foreach (managed_tables() as $table) {
+        foreach (baseline_managed_tables() as $table) {
             if (!$pdo->query("SHOW COLUMNS FROM `$table` LIKE 'archived_at'")->fetch()) $pdo->exec("ALTER TABLE `$table` ADD archived_at DATETIME NULL, ADD archived_by INT NULL, ADD INDEX(archived_at)");
         }
         $pdo->beginTransaction();
@@ -65,13 +74,18 @@ function archive_record(PDO $pdo,string $table,int $id,bool $restore=false): voi
         $s=$pdo->prepare("SELECT * FROM `$table` WHERE id=? FOR UPDATE");$s->execute([$id]);$row=$s->fetch();
         if (!$row || ($restore ? $row['archived_at']===null : $row['archived_at']!==null)) throw new DomainException('السجل غير موجود بالحالة المطلوبة.');
         $parents=[
-            'doctors'=>['department_id'=>'departments','user_id'=>'users'],
+            'doctors'=>['department_id'=>'departments','user_id'=>'users','specialty_id'=>'specialties'],
+            'staff_profiles'=>['department_id'=>'departments','user_id'=>'users'],
+            'rooms'=>['department_id'=>'departments'],
+            'visits'=>['appointment_id'=>'appointments','patient_id'=>'patients','doctor_id'=>'doctors'],
             'appointments'=>['patient_id'=>'patients','doctor_id'=>'doctors'],
-            'medical_records'=>['patient_id'=>'patients','doctor_id'=>'doctors'],
-            'lab_requests'=>['patient_id'=>'patients','doctor_id'=>'doctors','test_id'=>'lab_tests'],
+            'medical_records'=>['patient_id'=>'patients','doctor_id'=>'doctors','visit_id'=>'visits'],
+            'lab_requests'=>['patient_id'=>'patients','doctor_id'=>'doctors','test_id'=>'lab_tests','visit_id'=>'visits'],
             'admissions'=>['patient_id'=>'patients','room_id'=>'rooms'],
             'invoices'=>['patient_id'=>'patients'],'payments'=>['invoice_id'=>'invoices']
         ];
+        require_once __DIR__.'/prescriptions.php';
+        hospital_prescription_archive_guard($pdo,$table,$id,$restore);
         if ($restore) {
             foreach ($parents[$table] ?? [] as $field=>$parent) {
                 if ($row[$field]===null) continue;

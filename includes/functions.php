@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/tables.php';
 require_once __DIR__ . '/authentication.php';
+require_once __DIR__ . '/staff.php';
 require_once __DIR__ . '/forms.php';
 function e($value): string { return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function redirect(string $path): never { header('Location: '.BASE_URL.'/'.$path); exit; }
@@ -35,7 +36,11 @@ function require_login(): void {
 }
 function require_role(array $roles): void {
     require_login();
-    if (!in_array($_SESSION['role'] ?? '', $roles, true)) { render_error(403, 'الوصول غير متاح', 'ليس لديك صلاحية للوصول إلى هذه الصفحة.'); }
+    // The route's module matrix limits the page-specific role requirement (which may be narrower).
+    $role = (string)($_SESSION['role'] ?? '');
+    $module = basename(dirname($_SERVER['SCRIPT_FILENAME'] ?? ''));
+    $moduleRoles = hospital_module_roles($module);
+    if (!in_array($role, $roles, true) || ($moduleRoles && !hospital_role_can($module, $role))) { render_error(403, 'الوصول غير متاح', 'ليس لديك صلاحية للوصول إلى هذه الصفحة.'); }
 }
 function csrf_token(): string {
     if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(32));
@@ -90,7 +95,7 @@ function status_badge(string $status): string {
 }
 
 function display_label(string $value): string {
-    return ['male'=>'ذكر', 'female'=>'أنثى', 'admin'=>'مدير النظام', 'doctor'=>'طبيب', 'reception'=>'استقبال', 'pharmacist'=>'صيدلي', 'accountant'=>'محاسب', 'lab'=>'مختبر'][$value] ?? $value;
+    return ['male'=>'ذكر', 'female'=>'أنثى', ...hospital_role_labels()][$value] ?? $value;
 }
 
 function table_empty_state(array $rows, int $columns, string $message): void {

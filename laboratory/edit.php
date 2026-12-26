@@ -1,3 +1,3 @@
 <?php
-$edit_module = 'laboratory';
-require __DIR__.'/../includes/record_edit.php';
+$clinical_module='laboratory';$clinical_mode='edit';
+require __DIR__.'/../includes/clinical_form.php';

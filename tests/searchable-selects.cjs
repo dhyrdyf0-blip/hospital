@@ -20,7 +20,7 @@ assert(process.env.SHIFA_TEST_PASSWORD, 'Set SHIFA_TEST_PASSWORD for a test admi
         let enhanced=0;
         for(const module of ['appointments','medical_records','laboratory','admissions','billing','patients','auth']) {
             await page.goto(`${base}/${module}/create.php`);
-            const count=await page.locator('.form-grid select').count();
+            const count=await page.locator('.form-grid select:not([data-search="false"])').count();
             assert.equal(await page.locator('.ts-wrapper').count(),count,`${module}: all entry selects enhanced`);
             enhanced+=count;
         }
@@ -40,12 +40,11 @@ assert(process.env.SHIFA_TEST_PASSWORD, 'Set SHIFA_TEST_PASSWORD for a test admi
         assert.equal(await page.locator('select[name="patient_id"]').inputValue(),target.value,'original selected ID preserved');
         assert.equal(await page.locator('.shifa-select-dropdown:visible').count(),0,'selection closes dropdown');
         dropdown=await open('patient_id');
-        const before=await page.locator('select[name="patient_id"]').inputValue();
         await dropdown.locator('.dropdown-input').fill('<img src=x onerror=alert(1)>');
         await dropdown.locator('.no-results').waitFor({state:'visible'});
         assert.equal(await dropdown.locator('.no-results').count(),1);
         assert.equal(await dropdown.locator('img').count(),0,'query is rendered safely as text');
-        assert.equal(await page.locator('select[name="patient_id"]').inputValue(),before,'typing a query does not create or change records');
+        assert.equal(await page.locator('select[name="patient_id"]').inputValue(),'','typing after selection clears the stale ID rather than creating or changing records');
         await page.keyboard.press('Escape');
         await page.locator('.shifa-select-dropdown:visible').waitFor({state:'hidden'});
         assert.equal(await page.locator('.shifa-select-dropdown:visible').count(),0,'Escape closes search');
@@ -57,6 +56,10 @@ assert(process.env.SHIFA_TEST_PASSWORD, 'Set SHIFA_TEST_PASSWORD for a test admi
             assert((await dropdown.locator('.option').allTextContents()).some(text=>text.includes('QA-ARABIC')),'Arabic search ignores diacritics and hamza variants');
             await page.keyboard.press('Escape');
         }
+        dropdown=await open('patient_id');
+        await dropdown.locator('.dropdown-input').fill(target.text);
+        await dropdown.locator(`.option[data-value="${target.value}"]`).click();
+        assert.equal(await page.locator('select[name="patient_id"]').inputValue(),target.value);
         dropdown=await open('doctor_id');
         const doctor=await page.locator('select[name="doctor_id"]').evaluate(select=>[...select.options].find(option=>option.value)?.text);
         assert(doctor,'Doctor fixtures are required.');

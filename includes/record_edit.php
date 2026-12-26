@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__.'/functions.php';
 require_once __DIR__.'/record_edit_definitions.php';
+require_once __DIR__.'/rooms.php';
 $definitions = record_edit_definitions();
 if (!isset($edit_module, $definitions[$edit_module])) show_error_page(404);
 $definition = $definitions[$edit_module];
@@ -17,7 +18,12 @@ $error = '';
 $references = [];
 foreach ($fields as $field=>$spec) {
     if ($spec[1]==='reference') {
-        $references[$field] = $pdo->query('SELECT id,'.$spec[3].' AS label FROM '.managed_table_sql($spec[2]).' WHERE archived_at IS NULL ORDER BY '.$spec[3].',id')->fetchAll();
+        if ($spec[2]==='rooms') {
+            $references[$field]=hospital_room_options($pdo,(int)$original['room_id']);
+            if ($original['status']==='discharged') $references[$field]=array_filter($references[$field],fn($room)=>(int)$room['id']===(int)$original['room_id']);
+        } else {
+            $references[$field] = $pdo->query('SELECT id,'.$spec[3].' AS label FROM '.managed_table_sql($spec[2]).' WHERE archived_at IS NULL ORDER BY '.$spec[3].',id')->fetchAll();
+        }
     }
 }
 function record_money_cents(string $value): int {
@@ -86,6 +92,7 @@ require __DIR__.'/header.php';
 <label><?= e($spec[0]) ?>
 <?php if ($spec[1]==='reference' || $spec[1]==='enum'): ?>
 <select name="<?= e($field) ?>" required>
+<?php if ($spec[1]==='reference'): ?><option value="">اختر</option><?php endif; ?>
 <?php $options = $spec[1]==='reference' ? array_column($references[$field], 'label', 'id') : $spec[2]; foreach ($options as $key=>$label): ?>
 <option value="<?= e($key) ?>"<?= (string)$value===(string)$key ? ' selected' : '' ?>><?= e($label) ?></option>
 <?php endforeach; ?></select>

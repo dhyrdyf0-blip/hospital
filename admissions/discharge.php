@@ -1,8 +1,8 @@
 <?php
-require_once __DIR__.'/../includes/functions.php';
+require_once __DIR__.'/../includes/functions.php'; require_once __DIR__.'/../includes/rooms.php';
 require_role(['admin','reception']);
 $id = filter_var($_GET['id'] ?? '', FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]);
-$stmt = $pdo->prepare('SELECT a.*,p.full_name patient,r.room_number FROM `admissions` a JOIN `patients` p ON p.id=a.patient_id JOIN `rooms` r ON r.id=a.room_id WHERE a.archived_at IS NULL AND p.archived_at IS NULL AND r.archived_at IS NULL AND (a.id=?)');
+$stmt = $pdo->prepare('SELECT a.*,p.full_name patient,'.hospital_room_labels_sql().' AS room_number FROM `admissions` a JOIN `patients` p ON p.id=a.patient_id JOIN `rooms` r ON r.id=a.room_id LEFT JOIN departments d ON d.id=r.department_id WHERE a.archived_at IS NULL AND p.archived_at IS NULL AND r.archived_at IS NULL AND (a.id=?)');
 $stmt->execute([$id ?: 0]);
 $admission = $stmt->fetch();
 if (!$admission) render_error(404, 'سجل التنويم غير موجود', 'تحقق من السجل ثم عد إلى قائمة التنويم.');

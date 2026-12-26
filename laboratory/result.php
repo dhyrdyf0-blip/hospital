@@ -1,11 +1,14 @@
 <?php
 require_once __DIR__.'/../includes/functions.php';
+require_once __DIR__.'/../includes/clinical.php';
 require_role(['admin','doctor','lab']);
+clinical_require_doctor($pdo);
 $id = filter_var($_GET['id'] ?? '', FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]);
 $stmt = $pdo->prepare('SELECT lr.*,p.full_name patient,t.test_name FROM `lab_requests` lr JOIN `patients` p ON p.id=lr.patient_id JOIN `lab_tests` t ON t.id=lr.test_id WHERE lr.archived_at IS NULL AND p.archived_at IS NULL AND t.archived_at IS NULL AND (lr.id=?)');
 $stmt->execute([$id ?: 0]);
 $request = $stmt->fetch();
 if (!$request) render_error(404, 'طلب الفحص غير موجود', 'تحقق من الطلب ثم عد إلى قائمة الفحوصات.');
+try { clinical_authorize_doctor($pdo,(int)$request['doctor_id']); } catch(DomainException $error) { render_error(403,'الوصول غير متاح',$error->getMessage()); }
 if ($request['status']==='cancelled') render_error(409, 'طلب الفحص ملغى', 'لا يمكن تسجيل نتيجة لطلب ملغى.');
 $recovered=recovery_values('laboratory/result.php?id='.$id);
 $page_title = $request['status']==='pending' ? 'تسجيل نتيجة الفحص' : 'تعديل نتيجة الفحص';
