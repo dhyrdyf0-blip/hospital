@@ -18,7 +18,7 @@ assert(process.env.SHIFA_TEST_PASSWORD, 'Set SHIFA_TEST_PASSWORD for a test admi
         assert(total > 0, 'Provide patient fixtures to exercise search and sorting.');
         assert.equal(await rows().count(), Math.min(10, total));
         for (const size of [25, 50, 10]) {
-            await Promise.all([page.waitForNavigation(), page.locator('[name="patients_size"]').selectOption(String(size))]);
+            await Promise.all([page.waitForNavigation(), page.locator('form[role="search"] select[name="patients_size"]').selectOption(String(size))]);
             assert.equal(await rows().count(), Math.min(size, total));
             assert.equal(new URL(page.url()).searchParams.get('patients_size'), String(size));
         }
@@ -31,7 +31,7 @@ assert(process.env.SHIFA_TEST_PASSWORD, 'Set SHIFA_TEST_PASSWORD for a test admi
         assert.deepEqual(descending, [...descending].sort((a,b)=>b-a));
         if (total > 10) await page.getByRole('link', { name: 'الأخيرة', exact: true }).click();
         const oldestNumber = await rows().last().locator('td').nth(1).innerText();
-        await page.locator('[name="patients_q"]').fill(oldestNumber);
+        await page.locator('form[role="search"] input[type="search"][name="patients_q"]').fill(oldestNumber);
         await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'بحث', exact: true }).click()]);
         assert.equal(await rows().count(), 1, 'Search reaches records outside the first page and old SQL limits');
         assert.equal(await rows().first().locator('td').nth(1).innerText(), oldestNumber);
@@ -44,7 +44,7 @@ assert(process.env.SHIFA_TEST_PASSWORD, 'Set SHIFA_TEST_PASSWORD for a test admi
         assert.equal(await rows().count(), total % 50 || Math.min(total, 50));
         await open('patients_page=-7&patients_size=999&patients_sort='+encodeURIComponent('id; DROP TABLE users'));
         assert.equal(await rows().count(), Math.min(10, total));
-        assert.equal(await page.locator('[name="patients_size"]').inputValue(), '10');
+        assert.equal(await page.locator('form[role="search"] select[name="patients_size"]').inputValue(), '10');
         await open('patients_q='+encodeURIComponent('%_'));
         const matches = await rows().allInnerTexts();
         assert(matches.every(text => text.includes('%_')), 'LIKE wildcard characters are treated literally');

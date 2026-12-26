@@ -13,7 +13,7 @@ const base=process.env.SHIFA_BASE_URL;
   const context=await browser.newContext();const page=await context.newPage();
   const login=async(p,user='admin')=>{await p.goto(`${base}/auth/logout.php`);await p.getByLabel('اسم المستخدم').fill(user);await p.getByLabel('كلمة المرور').fill(process.env.SHIFA_TEST_PASSWORD);await Promise.all([p.waitForURL(`${base}/dashboard/index.php`),p.getByRole('button',{name:'دخول إلى النظام'}).click()]);};
   await login(page);
-  const token=async(url)=>{await page.goto(base+'/'+url);return page.locator('[name=csrf]').first().inputValue();};
+  const token=async(url)=>{const res=await page.goto(base+'/'+url);assert.equal(res.status(),200,'GET '+url);const input=page.locator('[name=csrf]').first();assert(await input.count(),'CSRF form missing in '+url);return input.inputValue();};
   let csrf=await token('patients/create.php');
   const patient={patient_number:'QA-ARCHIVE-NEW',full_name:'ملف خاص لا يظهر في سجل التدقيق',gender:'male',birth_date:'',phone:'0591111111',address:'عنوان تجريبي',blood_type:'A+',emergency_contact:''};
   let response=await page.request.post(`${base}/patients/index.php`,{form:{csrf,...patient}});assert.equal(response.status(),200);

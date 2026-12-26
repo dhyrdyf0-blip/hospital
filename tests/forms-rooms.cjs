@@ -76,13 +76,19 @@ echo json_encode(compact('patient','depA','depB','roomA','roomB','legacy','occup
    const label=await page.locator(`select[name="${name}"] option[value="${value}"]`).textContent();
    await dropdown.locator('.dropdown-input').fill(label);
    await dropdown.locator(`.option[data-value="${value}"]`).click();
+   await dropdown.waitFor({state:'hidden'});
   };
   await choose('patient_id',ids.patient);await choose('room_id',ids.roomB);
   assert.equal(await page.locator('[name="room_id"]').inputValue(),String(ids.roomB));
   await page.locator('select[name="room_id"] + .ts-wrapper .ts-control').click();
   await page.locator('.shifa-select-dropdown:visible .dropdown-input').fill('لا توجد غرفة مطابقة');
   assert.equal(await page.locator('[name="room_id"]').inputValue(),'','editing search clears the old ID');
-  await page.keyboard.press('Escape');await page.locator('.form-actions button').click();
+  await page.keyboard.press('Escape');
+  await page.locator('h1').click();
+  await page.waitForFunction(()=>[...document.querySelectorAll('.shifa-select-dropdown')].every(dropdown=>getComputedStyle(dropdown).display==='none'));
+  assert.equal(await page.locator('[name="room_id"]').inputValue(),'');
+  assert.equal(await page.locator('[name="room_id"]').evaluate(el=>el.validity.valid),false);
+  await page.locator('.form-actions button').click();
   assert(page.url().endsWith('/admissions/create.php'),'unselected text prevented save');
   assert.equal(query('SELECT id FROM admissions WHERE patient_id=?',[ids.patient]).length,0);
   // Reload clears the intentionally invalid pending query before selecting the actual desired ID.

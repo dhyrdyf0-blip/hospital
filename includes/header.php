@@ -30,10 +30,10 @@ $navigation=[
     'reports'=>['التقارير','reports/index.php','reports'],
     'auth'=>['المستخدمون','auth/users.php','auth'],
 ];
-foreach($navigation as $module=>[$label,$path,$icon]):
-if(!hospital_role_can($module,(string)$_SESSION['role']))continue;
+foreach($navigation as $navModule=>[$navLabel,$navPath,$navIcon]):
+if(!hospital_role_can($navModule,(string)$_SESSION['role']))continue;
 ?>
-<a href="<?= e(BASE_URL.'/'.$path) ?>"<?= $current_page===$module?' aria-current="page"':''?>><svg class="nav-icon" aria-hidden="true"><use href="<?= e(BASE_URL.'/assets/brand/navigation.svg#'.$icon) ?>"></use></svg><span><?=e($label)?></span></a>
+<a href="<?= e(BASE_URL.'/'.$navPath) ?>"<?= $current_page===$navModule?' aria-current="page"':''?>><svg class="nav-icon" aria-hidden="true"><use href="<?= e(BASE_URL.'/assets/brand/navigation.svg#'.$navIcon) ?>"></use></svg><span><?=e($navLabel)?></span></a>
 <?php endforeach; if(hospital_role_can('admin',(string)$_SESSION['role'])):?>
 <a href="<?= BASE_URL ?>/auth/errors.php"><span>سجل الأخطاء</span></a><a href="<?= BASE_URL ?>/admin/archive.php">الأرشيف والاستعادة</a><a href="<?= BASE_URL ?>/admin/audit.php">سجل التدقيق</a><a href="<?= BASE_URL ?>/admin/backups.php">النسخ الاحتياطي</a>
 <?php endif;?></nav></aside><main class="content"><?php show_flash(); ?>

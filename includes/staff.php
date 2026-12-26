@@ -98,8 +98,8 @@ function hospital_staff_text(array $input,string $key,int $max): string {
  * Caller supplies the selected account ID; no free-text identity is accepted.
  */
 function hospital_save_doctor_profile(PDO $pdo,array $input,?int $recordId=null): int {
-    $accountId=hospital_staff_text($input,'user_id',10);
-    if (!preg_match('/^[1-9]\d{0,9}$/D',$accountId)) throw new DomainException('اختر حساب طبيب من القائمة.');
+    $accountId=$input['user_id']??'';
+    if (!is_string($accountId) || !preg_match('/^[1-9]\d{0,9}$/D',$accountId)) throw new DomainException('اختر حساب طبيب من القائمة.');
     $phone=hospital_staff_text($input,'phone',30);
     $email=hospital_staff_text($input,'email',150);
     $fee=hospital_staff_text($input,'consultation_fee',11) ?: '0';

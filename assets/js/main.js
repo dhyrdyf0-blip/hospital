@@ -49,6 +49,8 @@ document.addEventListener('DOMContentLoaded', () => {
             create: false,
             maxItems: 1,
             maxOptions: 100,
+            // Options are local; avoid queued searches reopening a dismissed menu.
+            refreshThrottle: 0,
             closeAfterSelect: true,
             // Moving keyboard focus is not accepting a search result. Enter/click do.
             selectOnTab: false,
