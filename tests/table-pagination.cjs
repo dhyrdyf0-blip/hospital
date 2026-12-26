@@ -60,7 +60,8 @@ assert(process.env.SHIFA_TEST_PASSWORD, 'Set SHIFA_TEST_PASSWORD for a test admi
         }
         await page.goto(`${base}/auth/users.php?users_q=${encodeURIComponent('طبيب')}&users_size=50`);
         const roles=await page.locator('#table-users tbody tr:not(:has(.empty-state)) td:nth-child(3)').allInnerTexts();
-        assert(roles.every(role=>role.trim()==='طبيب'), 'Search uses displayed Arabic role labels');
+        assert(roles.length>0 && roles.every(role=>['طبيب','مساعد طبيب'].includes(role.trim())), 'Search uses the displayed Arabic role labels and substring matching');
+        if (process.env.SHIFA_EXPECT_FIXTURES === '1') {assert(roles.some(role=>role.trim()==='طبيب'));assert(roles.some(role=>role.trim()==='مساعد طبيب'));}
         await page.goto(`${base}/auth/users.php?users_q=${encodeURIComponent('موقوف')}&users_size=50`);
         const states=await page.locator('#table-users tbody tr:not(:has(.empty-state)) td:nth-child(4)').allInnerTexts();
         assert(states.every(state=>state.trim()==='موقوف'), 'Search uses displayed Arabic account status');

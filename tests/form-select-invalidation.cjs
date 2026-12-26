@@ -8,7 +8,7 @@ const root=path.resolve(__dirname,'..');
  try {
   const page=await browser.newPage({viewport:{width:390,height:844}});
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
-  await page.setContent(`<html lang="ar" dir="rtl"><body><form method="post" class="form-grid"><label>المريض<select required name="patient_id"><option value="">اختر</option><option value="41">أحمد الاختبار</option><option value="42">اسم آخر</option></select></label><button type="submit">حفظ</button></form></body></html>`);
+  await page.setContent(`<html lang="ar" dir="rtl"><body><h1 tabindex="0">اختبار الاختيار</h1><form method="post" class="form-grid"><label>المريض<select required name="patient_id"><option value="">اختر</option><option value="41">أحمد الاختبار</option><option value="42">اسم آخر</option></select></label><button type="submit">حفظ</button></form></body></html>`);
   await page.addStyleTag({path:path.join(root,'assets/vendor/tom-select/tom-select.default.min.css')});
   await page.addStyleTag({path:path.join(root,'assets/css/style.css')});
   await page.addScriptTag({path:path.join(root,'assets/vendor/tom-select/tom-select.complete.min.js')});
@@ -16,17 +16,24 @@ const root=path.resolve(__dirname,'..');
   await page.evaluate(()=>{window.saves=[];document.querySelector('form').addEventListener('submit',e=>{e.preventDefault();window.saves.push(new FormData(e.target).get('patient_id'));});document.dispatchEvent(new Event('DOMContentLoaded'));});
   const select=page.locator('[name="patient_id"]');
   const widget=page.locator('select + .ts-wrapper .ts-control');
-  const open=async()=>{await widget.click();const menu=page.locator('.shifa-select-dropdown:visible');await menu.waitFor({state:'visible'});return menu;};
+  const open=async()=>{
+    // A failed submit deliberately focuses the invalid widget. Move focus outside
+    // first, as a user can, so the next click is an explicit fresh search.
+    await page.locator('h1').click();
+    await page.locator('.shifa-select-dropdown:visible').waitFor({state:'hidden'});
+    await widget.click();
+    const menu=page.locator('.shifa-select-dropdown:visible');
+    await menu.waitFor({state:'visible'});
+    return menu;
+  };
   const submit=()=>page.locator('button').click();
   let menu=await open();
   await menu.locator('.dropdown-input').fill('أحمد');
   assert.equal(await select.inputValue(),'','typing before selection does not populate an ID');
   await page.keyboard.press('Escape'); await submit();
   assert.deepEqual(await page.evaluate(()=>window.saves),[],'arbitrary text cannot submit');
-  // Invalid submit may leave dropdown open; explicitly close before continuing.
-  await page.keyboard.press('Escape');
-  if(await page.locator('.shifa-select-dropdown:visible').count()===0) menu=await open();
-  else menu=page.locator('.shifa-select-dropdown:visible');
+  assert.equal(await select.evaluate(el=>el.validity.valid),false);
+  menu=await open();
   await menu.locator('.dropdown-input').fill('أحمد');await menu.locator('.option[data-value="41"]').click();
   assert.equal(await select.inputValue(),'41');
   menu=await open();
@@ -34,9 +41,8 @@ const root=path.resolve(__dirname,'..');
   assert.equal(await select.inputValue(),'','stale ID cleared immediately, even before debounced search');
   await page.keyboard.press('Escape'); await submit();
   assert.deepEqual(await page.evaluate(()=>window.saves),[],'dismissed search cannot submit previous selection');
-  await page.keyboard.press('Escape');
-  if(await page.locator('.shifa-select-dropdown:visible').count()===0) menu=await open();
-  else menu=page.locator('.shifa-select-dropdown:visible');
+  assert.equal(await select.evaluate(el=>el.validity.valid),false);
+  menu=await open();
   await menu.locator('.dropdown-input').fill('اسم آخر');
   await menu.locator('.option[data-value="42"]').click();
   assert.equal(await select.inputValue(),'42');

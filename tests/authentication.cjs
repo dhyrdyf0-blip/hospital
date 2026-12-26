@@ -106,7 +106,7 @@ const pause = ms=>new Promise(resolve=>setTimeout(resolve,ms));
   $pdo->prepare("INSERT INTO doctors(user_id,department_id,full_name,specialty_id,specialization) VALUES(?,1,?,1,?)")->execute([$uid,"طبيب فرز تجريبي","الطب العام"]);
   $did=(int)$pdo->lastInsertId();
   for($i=1;$i<=55;$i++){
-      $pdo->prepare("INSERT INTO patients(patient_number,full_name,gender) VALUES(?,?,?)")->execute(["QA-PAG-".$i,"مريض تجريبي ".$i,"male"]);
+      $pdo->prepare("INSERT INTO patients(patient_number,full_name,gender) VALUES(?,?,?)")->execute(["QA-PAG-".str_pad((string)$i,3,"0",STR_PAD_LEFT),"مريض تجريبي ".$i,"male"]);
   }
   $pid=(int)$pdo->lastInsertId();
   $pdo->prepare("INSERT INTO patients(patient_number,full_name,gender) VALUES(?,?,'male')")->execute(["QA-ARABIC","أَحْمَد اختبار"]);
