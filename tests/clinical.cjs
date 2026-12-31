@@ -55,7 +55,7 @@ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   const d2=exec('INSERT INTO doctors(user_id,department_id,full_name,specialty_id) VALUES(?,?,?,?)',[u2,dep,'الطبيب التجريبي الثاني',specialty]);
   const incomplete=exec('INSERT INTO doctors(user_id,full_name) VALUES(?,?)',[u3,'الطبيب غير المكتمل']);
   // Create the eligible v6 team for the existing physician's diagnosis test.
-  const nUser=account(['qa_clin_nurse','nurse']),aUser=account(['qa_clin_assistant','physician_assistant']);
+  const nUser=account(['qa_clin_assigned_nurse','nurse']),aUser=account(['qa_clin_assigned_assistant','physician_assistant']);
   const nProfile=exec('INSERT INTO staff_profiles(user_id,department_id) VALUES(?,?)',[nUser,dep]);
   const aProfile=exec('INSERT INTO staff_profiles(user_id,department_id) VALUES(?,?)',[aUser,dep]);
   exec('INSERT INTO clinical_staff_assignments(staff_profile_id,doctor_id) VALUES(?,?)',[nProfile,d1]);
