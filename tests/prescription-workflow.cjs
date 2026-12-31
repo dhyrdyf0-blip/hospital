@@ -20,11 +20,15 @@ $department=(int)$pdo->query('SELECT id FROM departments WHERE archived_at IS NU
 $ids=[];
 foreach(['doctor','doctor','pharmacist'] as $i=>$role){$username='qrx_'.$tag.'_'.$i;$id=$insert('INSERT INTO users(full_name,username,password,role) VALUES(?,?,?,?)',['QA RX '.$i,$username,$pw,$role]);$ids[]=$id;if($role==='doctor'){$doctors[]=$insert('INSERT INTO doctors(user_id,department_id,specialty_id,full_name) VALUES(?,?,?,?)',[$id,$department,$specialty,'QA RX '.$i]);}}
 $patient=$insert('INSERT INTO patients(patient_number,full_name,gender) VALUES(?,?,?)',['QARX-'.$tag,'QA RX Patient '.$tag,'male']);
+$team=[];
+foreach(['nurse','physician_assistant'] as $role){$uid=$insert('INSERT INTO users(full_name,username,password,role) VALUES(?,?,?,?)',['QA RX '.$role,'qrx_'.$tag.'_'.$role,$pw,$role]);
+  $profile=$insert('INSERT INTO staff_profiles(user_id,department_id) VALUES(?,?)',[$uid,$department]);$insert('INSERT INTO clinical_staff_assignments(staff_profile_id,doctor_id) VALUES(?,?)',[$profile,$doctors[0]]);$team[]=$profile;}
+$insert('INSERT INTO patient_team_assignments(patient_id,doctor_id,nurse_profile_id,assistant_profile_id) VALUES(?,?,?,?)',[$patient,$doctors[0],$team[0],$team[1]]);
 $record=$insert('INSERT INTO medical_records(patient_id,doctor_id,diagnosis,prescription) VALUES(?,?,?,?)',[$patient,$doctors[0],'Synthetic diagnosis','Legacy note '.$tag]);
 $m1=$insert('INSERT INTO medicines(name,quantity,dispensing_unit) VALUES(?,?,?)',['QA RX A '.$tag,10,'قرص']);
 $m2=$insert('INSERT INTO medicines(name,quantity,dispensing_unit) VALUES(?,?,?)',['QA RX B '.$tag,2,'عبوة']);
 $second=$insert('INSERT INTO medical_records(patient_id,doctor_id,diagnosis,prescription) VALUES(?,?,?,?)',[$patient,$doctors[0],'Cancelled test','Legacy second']);
-echo json_encode(compact('record','second','m1','m2'));
+echo json_encode(compact('record','second','m1','m2','team'));
 `,suffix,password);
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
@@ -121,6 +125,7 @@ echo json_encode(compact('record','second','m1','m2'));
   const invalid=new URLSearchParams({csrf:createToken,rx_form:'1',rx_action:'approve'});
   invalid.append('rx_medicine[]',String(fixture.m1));invalid.append('rx_quantity[]','2');invalid.append('rx_dose[]','تعليمات اختبارية محفوظة');
   // The create view submits to the real index.php POST handler, then redirects back on validation failure.
+  invalid.set('nurse_profile_id',String(fixture.team[0]));invalid.set('assistant_profile_id',String(fixture.team[1]));
   const rejected=await doctor.request.post(`${base}/medical_records/index.php`,{data:invalid.toString(),headers:{'Content-Type':'application/x-www-form-urlencoded'},maxRedirects:0});
   assert.equal(rejected.status(),302);
   assert(rejected.headers().location.endsWith('/medical_records/create.php'));

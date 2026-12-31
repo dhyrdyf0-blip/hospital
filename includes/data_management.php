@@ -10,7 +10,8 @@ function managed_tables(): array {
 // but are not separately archivable. Dependency order matters.
 function backup_tables(): array {
     return array_merge(managed_tables(), ['prescriptions','prescription_items','medicine_stock_movements','invoice_items',
-        'clinical_staff_assignments','clinical_staff_nursing','clinical_staff_preparations']);
+        'clinical_staff_assignments','clinical_staff_nursing','clinical_staff_preparations',
+        'patient_team_assignments','clinical_team_tasks','clinical_team_notifications']);
 }
 function managed_table_sql(string $table): string {
     if (!in_array($table, managed_tables(), true)) throw new InvalidArgumentException('Invalid table.');

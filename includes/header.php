@@ -18,7 +18,9 @@
 <?php
 $navigation=[
     'dashboard'=>['لوحة التحكم','dashboard/index.php','dashboard'],
-    'clinical_staff'=>['مرضى ومواعيد أطبائي','clinical_staff/index.php','appointments'],
+    'clinical_staff'=>['مرضاي','clinical_staff/index.php','patients'],
+    'team'=>['فريقي','team/index.php','doctors'],
+    'clinical_staff_notices'=>['الإشعارات','clinical_staff/notifications.php','appointments'],
     'patients'=>['المرضى','patients/index.php','patients'],
     'doctors'=>['الطاقم الطبي','doctors/index.php','doctors'],
     'departments'=>['الأقسام','departments/index.php','departments'],
@@ -32,7 +34,7 @@ $navigation=[
     'auth'=>['المستخدمون','auth/users.php','auth'],
 ];
 foreach($navigation as $navModule=>[$navLabel,$navPath,$navIcon]):
-if(!hospital_role_can($navModule,(string)$_SESSION['role']))continue;
+if(!hospital_role_can($navModule==='clinical_staff_notices'?'clinical_staff':$navModule,(string)$_SESSION['role']))continue;
 ?>
 <a href="<?= e(BASE_URL.'/'.$navPath) ?>"<?= $current_page===$navModule?' aria-current="page"':''?>><svg class="nav-icon" aria-hidden="true"><use href="<?= e(BASE_URL.'/assets/brand/navigation.svg#'.$navIcon) ?>"></use></svg><span><?=e($navLabel)?></span></a>
 <?php endforeach; if(hospital_role_can('admin',(string)$_SESSION['role'])):?>

@@ -72,6 +72,14 @@ const nurseName='staffqa_nurse_'+suffix,assistantName='staffqa_assistant_'+suffi
     assert.equal(num('SELECT COUNT(*) FROM clinical_staff_assignments WHERE staff_profile_id=? AND is_active=1',[assistantProfile]),1);
     const nurse=await browser.newPage();const assistant=await browser.newPage();
     await login(nurse,nurseName,password);await login(assistant,assistantName,password);
+    // V6 requires an explicit patient-level assignment, not a broad linked-doctor list.
+    await go(nurse,'clinical_staff/index.php');
+    assert(!(await nurse.locator('main').innerText()).includes(p0.name),'team membership alone grants no patient access');
+    const secondAssistant=db(`$pdo->prepare("INSERT INTO users(full_name,username,password,role) VALUES(?,?,?,'physician_assistant')")->execute(['Fixture second assistant','staffqa_secondary_'.$argv[1],password_hash($argv[2],PASSWORD_DEFAULT)]);$uid=(int)$pdo->lastInsertId();
+       $pdo->prepare('INSERT INTO staff_profiles(user_id,department_id) VALUES(?,?)')->execute([$uid,(int)$argv[3]]);$id=(int)$pdo->lastInsertId();
+       $pdo->prepare('INSERT INTO clinical_staff_assignments(staff_profile_id,doctor_id) VALUES(?,?)')->execute([$id,(int)$argv[4]]);echo json_encode($id);`,suffix,password,String(department),String(d1.id));
+    query('INSERT INTO patient_team_assignments(patient_id,doctor_id,nurse_profile_id,assistant_profile_id) VALUES(?,?,?,?)',[p0.id,d0.id,nurseProfile,assistantProfile]);
+    query('INSERT INTO patient_team_assignments(patient_id,doctor_id,nurse_profile_id,assistant_profile_id) VALUES(?,?,?,?)',[p1.id,d1.id,nurseProfile,secondAssistant]);
     await go(nurse,'clinical_staff/index.php');
     let body=await nurse.locator('main').innerText();
     assert(body.includes(p0.name)&&body.includes(p1.name)&&!body.includes(p2.name), 'nurse list scoped to both assigned doctors');

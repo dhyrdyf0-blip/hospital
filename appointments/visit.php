@@ -23,7 +23,7 @@ $page_title='الزيارة الطبية';require __DIR__.'/../includes/header.p
 <div class="form-actions">
 <a class="btn" href="<?= e(BASE_URL.'/patients/profile.php?id='.(int)$visit['patient_id']) ?>">ملف المريض</a>
 <?php if (!$record): ?><a class="btn primary" href="<?= e(BASE_URL.'/medical_records/create.php?visit_id='.$id) ?>">إضافة سجل طبي</a>
-<?php elseif ($record['archived_at']===null): ?><a class="btn primary" href="<?= e(BASE_URL.'/medical_records/edit.php?id='.(int)$record['id']) ?>">فتح السجل الطبي</a><a class="btn" href="<?= e(BASE_URL.'/medical_records/prescription.php?record_id='.(int)$record['id']) ?>">الوصفة والصرف</a>
+<?php elseif ($record['archived_at']===null): ?><a class="btn primary" href="<?= e(BASE_URL.'/medical_records/edit.php?id='.(int)$record['id']) ?>">فتح السجل الطبي</a><a class="btn" href="<?= e(BASE_URL.'/medical_records/prescription.php?record_id='.(int)$record['id']) ?>">الوصفة والصرف</a><?php if(($_SESSION['role']??'')==='doctor'):?><a class="btn" href="<?=e(BASE_URL.'/medical_records/tasks.php?record_id='.(int)$record['id'])?>">تعليمات ومهام الفريق</a><?php endif;?>
 <?php else: ?><span class="muted">السجل الطبي مؤرشف؛ راجع المسؤول لاستعادته.</span><?php endif; ?>
 <a class="btn" href="<?= e(BASE_URL.'/laboratory/create.php?visit_id='.$id) ?>">طلب فحص مختبر</a></div></div>
 <div class="panel"><h2>الفحوصات المرتبطة بالزيارة</h2>

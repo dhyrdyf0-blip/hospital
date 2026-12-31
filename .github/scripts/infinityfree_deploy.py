@@ -14,7 +14,7 @@ TARGET = "/shifa-hospital.freedev.app/htdocs/"
 PHP_DIRS = {
     "admin", "admissions", "appointments", "auth", "billing", "dashboard",
     "departments", "doctors", "errors", "includes", "laboratory",
-    "medical_records", "patients", "pharmacy", "reports", "clinical_staff",
+    "medical_records", "patients", "pharmacy", "reports", "clinical_staff", "team",
 }
 FIXED = {
     ".htaccess", "index.php", "config/.htaccess", "config/config.php",
@@ -23,7 +23,7 @@ FIXED = {
     "database/migrations/staff.php", "database/migrations/rooms.php",
     "database/migrations/clinical.php", "database/migrations/prescriptions.php",
     "database/migrations/billing.php",
-    "database/migrations/dispensing_queue.php", "database/migrations/clinical_staff_access.php",
+    "database/migrations/dispensing_queue.php", "database/migrations/clinical_staff_access.php", "database/migrations/patient_team.php",
 }
 GUARDS = {".htaccess", "config/.htaccess", "database/.htaccess", "includes/.htaccess"}
 ASSET_TYPES = {".css", ".js", ".svg", ".woff", ".woff2", ".png", ".jpg", ".jpeg",

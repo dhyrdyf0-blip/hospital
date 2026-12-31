@@ -68,6 +68,7 @@ function initialize_database(PDO $pdo): void {
     initialize_data_management($pdo);
     initialize_clinical_workflows($pdo);
     initialize_dispensing_and_staff_access($pdo);
+    initialize_patient_team($pdo);
 }
 
 // Version 4 is additive and resumable. MySQL DDL commits implicitly; each
@@ -117,4 +118,18 @@ function initialize_dispensing_and_staff_access(PDO $pdo): void {
         if ($pdo->inTransaction()) $pdo->rollBack();
         $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$lock]);
     }
+}
+
+// Version 6 creates only additive, resumable team/patient workflow tables.
+function initialize_patient_team(PDO $pdo): void {
+    if($pdo->query('SELECT version FROM app_migrations WHERE version=6')->fetchColumn())return;
+    $lock='hospital_patient_team_v6_'.substr(hash('sha256',DB_NAME),0,32);
+    $s=$pdo->prepare('SELECT GET_LOCK(?,30)');$s->execute([$lock]);
+    if((int)$s->fetchColumn()!==1)throw new RuntimeException('Patient team migration lock unavailable.');
+    try{
+        if($pdo->query('SELECT version FROM app_migrations WHERE version=6')->fetchColumn())return;
+        require_once __DIR__.'/migrations/patient_team.php';
+        hospital_patient_team_migrate($pdo);
+        $pdo->exec('INSERT INTO app_migrations(version) VALUES(6)');
+    }finally{if($pdo->inTransaction())$pdo->rollBack();$pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$lock]);}
 }

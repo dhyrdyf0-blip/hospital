@@ -1,7 +1,9 @@
 <?php
 require_once __DIR__.'/../includes/functions.php';
+require_once __DIR__.'/../includes/clinical.php';
 require_role(['admin','reception','doctor']);
 $id = filter_var($_GET['id'] ?? '', FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]);
+if(($_SESSION['role']??'')==='doctor'){clinical_require_doctor($pdo);if(!$id||!clinical_patient_access($pdo,(int)$id))render_error(403,'ملف المريض غير متاح','اختر مريضًا مرتبطًا بك.');}
 $statement = $pdo->prepare('SELECT * FROM `patients` WHERE archived_at IS NULL AND (id=?)');
 $statement->execute([$id ?: 0]);
 $patient = $statement->fetch();
@@ -14,6 +16,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
     try {
         $values=validate_form_fields($pdo,$fields,$_POST);
         $pdo->beginTransaction();
+        if(($_SESSION['role']??'')==='doctor'&&!clinical_patient_access($pdo,(int)$id))throw new DomainException('ملف المريض غير متاح.');
         $statement=$pdo->prepare('SELECT id FROM `patients` WHERE archived_at IS NULL AND (id=?) FOR UPDATE');$statement->execute([$id]);
         if(!$statement->fetchColumn())throw new DomainException('الملف لم يعد متاحًا للتعديل.');
         $pdo->prepare('UPDATE patients SET patient_number=?,full_name=?,gender=?,birth_date=?,phone=?,address=?,blood_type=?,emergency_contact=? WHERE id=?')->execute([...array_values($values),$id]);
@@ -42,5 +45,5 @@ require __DIR__.'/../includes/header.php';
 <label>فصيلة الدم<input name="blood_type" maxlength="5" value="<?= e($patient['blood_type']) ?>"></label>
 <label>هاتف للطوارئ<input type="tel" name="emergency_contact" maxlength="30" value="<?= e($patient['emergency_contact']) ?>"></label>
 <div class="form-actions"><button class="btn primary">حفظ التعديلات</button><a class="btn" href="<?= BASE_URL ?>/patients/index.php">إلغاء والعودة</a></div>
-</form></div></div>
+</form><?php if(($_SESSION['role']??'')==='doctor'):?><a class="btn" href="<?=e(BASE_URL.'/patients/team.php?id='.(int)$id)?>">تعديل الفريق المسؤول</a><?php endif;?></div></div>
 <?php require __DIR__.'/../includes/footer.php'; ?>

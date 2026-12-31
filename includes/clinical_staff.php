@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/patient_team.php';
 
 /** This module deliberately never grants the broad patient/appointment/medical-record routes. */
 function clinical_staff_roles(): array { return ['nurse','physician_assistant']; }
@@ -26,7 +27,10 @@ function clinical_staff_save_assignments(PDO $pdo,int $profileId,array $input): 
         JOIN specialties sp ON sp.id=d.specialty_id AND sp.archived_at IS NULL
         WHERE d.id=? AND d.department_id=? AND d.archived_at IS NULL FOR UPDATE");
     foreach($ids as $id){$s->execute([$id,$department]);if(!$s->fetchColumn())throw new DomainException('كل الأطباء المختارين يجب أن يكونوا فعالين ومكتملين في القسم نفسه.');}
-    $pdo->prepare('UPDATE staff_profiles SET department_id=? WHERE id=?')->execute([$department,$profileId]);
+    $contact=array_key_exists('contact_phone',$input)?hospital_staff_text($input,'contact_phone',30):null;
+    if($contact!==null && $contact!=='' && !preg_match('/^[0-9+() .-]+$/D',$contact))throw new DomainException('تحقق من رقم التواصل.');
+    if($contact===null)$pdo->prepare('UPDATE staff_profiles SET department_id=? WHERE id=?')->execute([$department,$profileId]);
+    else $pdo->prepare('UPDATE staff_profiles SET department_id=?,contact_phone=? WHERE id=?')->execute([$department,$contact?:null,$profileId]);
     // No history-bearing assignment row is deleted. Deselection revokes its access immediately.
     $pdo->prepare('UPDATE clinical_staff_assignments SET is_active=0,updated_at=NOW() WHERE staff_profile_id=? AND is_active=1')->execute([$profileId]);
     $up=$pdo->prepare('INSERT INTO clinical_staff_assignments(staff_profile_id,doctor_id) VALUES (?,?) ON DUPLICATE KEY UPDATE is_active=1,updated_at=NOW()');
@@ -61,16 +65,13 @@ function clinical_staff_doctor_ids(array $scope): array { return array_map('intv
 function clinical_staff_sql_ids(array $ids): string {
     return $ids?implode(',',array_map('intval',$ids)):'0'; // exclusively server-derived integers
 }
-function clinical_staff_patient_predicate(array $ids,string $alias='p'): string {
+function clinical_staff_patient_predicate(array $scope,string $alias='p'): string {
     if ($alias!=='p') throw new InvalidArgumentException('Invalid patient alias.');
-    $list=clinical_staff_sql_ids($ids);
-    return "(EXISTS(SELECT 1 FROM appointments a WHERE a.patient_id=p.id AND a.doctor_id IN ($list) AND a.archived_at IS NULL)
-        OR EXISTS(SELECT 1 FROM medical_records m WHERE m.patient_id=p.id AND m.doctor_id IN ($list) AND m.archived_at IS NULL)
-        OR EXISTS(SELECT 1 FROM lab_requests l WHERE l.patient_id=p.id AND l.doctor_id IN ($list) AND l.archived_at IS NULL))";
+    return patient_team_scope_sql($scope,'p.id');
 }
 function clinical_staff_patient(PDO $pdo,array $scope,int $patientId,bool $lock=false): array {
     $q=$pdo->prepare('SELECT p.id,p.patient_number,p.full_name,p.gender,p.birth_date,p.phone FROM patients p WHERE p.id=? AND p.archived_at IS NULL AND '
-        .clinical_staff_patient_predicate(clinical_staff_doctor_ids($scope)).($lock?' FOR UPDATE':''));
+        .clinical_staff_patient_predicate($scope).($lock?' FOR UPDATE':''));
     $q->execute([$patientId]);$row=$q->fetch();
     if (!$row) throw new DomainException('المريض غير متاح ضمن اختصاص أطبائك.');
     return $row;
@@ -80,7 +81,7 @@ function clinical_staff_appointment(PDO $pdo,array $scope,int $appointmentId,boo
     $q=$pdo->prepare("SELECT a.*,p.full_name patient,p.patient_number,d.full_name doctor FROM appointments a
         JOIN patients p ON p.id=a.patient_id AND p.archived_at IS NULL
         JOIN doctors d ON d.id=a.doctor_id AND d.archived_at IS NULL
-        WHERE a.id=? AND a.archived_at IS NULL AND a.doctor_id IN ($list)".($lock?' FOR UPDATE':''));
+        WHERE a.id=? AND a.archived_at IS NULL AND a.doctor_id IN ($list) AND ".patient_team_scope_sql($scope,'a.patient_id','a.doctor_id').($lock?' FOR UPDATE':''));
     $q->execute([$appointmentId]);$row=$q->fetch();
     if (!$row) throw new DomainException('الموعد غير متاح ضمن اختصاص أطبائك.');
     return $row;
@@ -99,7 +100,8 @@ function clinical_staff_schedule(PDO $pdo,array $input,?int $appointmentId=null)
         $doctor=$current?(int)$current['doctor_id']:clinical_staff_id($input['doctor_id']??null);
         if(!in_array($doctor,clinical_staff_doctor_ids($scope),true))throw new DomainException('اختر طبيبًا ضمن التعيينات الخاصة بك.');
         // Validate the actual existing patient-to-physician relationship, not a submitted dropdown.
-        clinical_staff_patient($pdo,['doctors'=>[['id'=>$doctor]]],$patient,true);
+        $selectedScope=$scope;$selectedScope['doctors']=[['id'=>$doctor]];
+        clinical_staff_patient($pdo,$selectedScope,$patient,true);
         if($current&&($current['status']!=='scheduled'||(isset($input['patient_id'])&&clinical_staff_id($input['patient_id'])!==$patient)
             ||(isset($input['doctor_id'])&&clinical_staff_id($input['doctor_id'])!==$doctor)))
             throw new DomainException('يمكن تعديل موعد محجوز فقط دون تغيير المريض أو الطبيب.');

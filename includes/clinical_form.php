@@ -2,6 +2,7 @@
 require_once __DIR__.'/functions.php';
 require_once __DIR__.'/clinical.php';
 require_once __DIR__.'/prescriptions.php';
+require_once __DIR__.'/patient_team_view.php';
 if (!isset($clinical_module) || !isset(clinical_modules()[$clinical_module])) show_error_page(404);
 require_role(clinical_modules()[$clinical_module]);
 $doctor=clinical_require_doctor($pdo);
@@ -100,7 +101,11 @@ require __DIR__.'/header.php';
 <?php else:$type=in_array($spec[1],['money','integer'],true)?'number':$spec[1];?>
 <input type="<?= e($type) ?>" name="<?= e($field) ?>" value="<?= e($value) ?>"<?php if(in_array($spec[1],['money','integer'],true)):?> min="0" max="<?= $spec[1]==='money'?'99999999.99':'2147483647' ?>" step="<?= $spec[1]==='money'?'0.01':'1' ?>"<?php elseif(in_array($spec[1],['text','email','password'],true)):?> maxlength="<?= (int)$spec[2] ?>"<?= ($spec[3]??false)?' required':'' ?><?php elseif($spec[1]==='time'||($spec[1]==='date'&&$spec[2])):?> required<?php endif;?>>
 <?php endif;?></label><?php endforeach;?>
-<?php if ($clinical_module==='medical_records') prescription_fields($pdo,$isEdit?$id:null,$rxPost); ?>
+<?php if ($clinical_module==='medical_records'):?>
+<?php if($doctor)patient_team_render_fields($pdo,(int)$doctor['id'],(int)($fixed['patient_id']??$record['patient_id']??0)?:null);?>
+<?php prescription_fields($pdo,$isEdit?$id:null,$rxPost);?>
+<?php if($doctor&&$isEdit):?><a class="btn wide" href="<?=e(BASE_URL.'/medical_records/tasks.php?record_id='.$id)?>">تعليمات الطبيب ومتابعة المهام</a><?php endif;?>
+<?php endif;?>
 <div class="form-actions"><button class="btn primary"<?= $blocked?' disabled aria-disabled="true"':'' ?>><?= $isEdit?'حفظ التعديلات':'حفظ السجل' ?></button><a class="btn" href="<?= e(BASE_URL.'/'.$return) ?>">إلغاء والعودة</a></div>
 </form></div></div>
 <?php require __DIR__.'/footer.php';?>

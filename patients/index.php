@@ -1,8 +1,17 @@
 <?php
-require_once __DIR__.'/../includes/functions.php'; require_role(['admin','reception','doctor']);
+require_once __DIR__.'/../includes/functions.php';
+require_once __DIR__.'/../includes/clinical.php';require_role(['admin','reception','doctor']);
 if ($_SERVER['REQUEST_METHOD']==='POST') handle_record_creation('patients');
+$doctor=clinical_require_doctor($pdo);$scope='';
+if($doctor){
+    $did=(int)$doctor['id'];
+    $scope=" AND (EXISTS(SELECT 1 FROM patient_team_assignments pt WHERE pt.patient_id=patients.id AND pt.doctor_id=$did)
+        OR EXISTS(SELECT 1 FROM appointments a WHERE a.patient_id=patients.id AND a.doctor_id=$did AND a.archived_at IS NULL)
+        OR EXISTS(SELECT 1 FROM medical_records m WHERE m.patient_id=patients.id AND m.doctor_id=$did AND m.archived_at IS NULL)
+        OR EXISTS(SELECT 1 FROM lab_requests l WHERE l.patient_id=patients.id AND l.doctor_id=$did AND l.archived_at IS NULL))";
+}
 $page_title='إدارة المرضى'; require __DIR__.'/../includes/header.php';
-$patients_table=paginate_table($pdo, "SELECT * FROM `patients` WHERE archived_at IS NULL", ['id'=>'#','patient_number'=>'رقم الملف','full_name'=>'اسم المريض','gender'=>'الجنس','birth_date'=>'تاريخ الميلاد','phone'=>'رقم الهاتف','address'=>'العنوان','blood_type'=>'فصيلة الدم','emergency_contact'=>'هاتف للطوارئ','created_at'=>'تاريخ الإضافة','__actions'=>'الإجراءات'], 'patients', 'ملفات المرضى', ['id'=>'desc']);
+$patients_table=paginate_table($pdo, "SELECT * FROM `patients` WHERE archived_at IS NULL".$scope, ['id'=>'#','patient_number'=>'رقم الملف','full_name'=>'اسم المريض','gender'=>'الجنس','birth_date'=>'تاريخ الميلاد','phone'=>'رقم الهاتف','address'=>'العنوان','blood_type'=>'فصيلة الدم','emergency_contact'=>'هاتف للطوارئ','created_at'=>'تاريخ الإضافة','__actions'=>'الإجراءات'], 'patients', 'ملفات المرضى', ['id'=>'desc']);
 $rows=$patients_table['rows'];
 ?>
 <?php render_page_heading('إدارة المرضى', 'ملفات المرضى وبيانات التواصل في سجل موحّد.', 'patients', ['label'=>'إضافة مريض', 'path'=>'patients/create.php']); ?>
@@ -39,6 +48,7 @@ $rows=$patients_table['rows'];
 <td role="cell" data-label="تاريخ الإضافة"><?= e($r['created_at']) ?></td>
 <td role="cell" data-label="الإجراءات" class="patient-actions-cell"><div class="row-actions">
 <a class="btn small patient-action" href="<?= BASE_URL ?>/patients/edit.php?id=<?= (int)$r['id'] ?>" aria-label="تعديل ملف <?= e($r['full_name']) ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15z"/></svg><span>تعديل</span></a>
+<?php if($doctor):?><a class="btn small patient-action" href="<?=e(BASE_URL.'/patients/profile.php?id='.(int)$r['id'])?>">ملف المريض والفريق</a><?php endif;?>
 <?php if (($_SESSION['role'] ?? '')==='admin'): ?><a class="btn small danger-outline patient-action" href="<?= BASE_URL ?>/patients/delete.php?id=<?= (int)$r['id'] ?>" aria-label="أرشفة ملف <?= e($r['full_name']) ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 3h18v5H3zM5 8v13h14V8M10 12h4"/></svg><span>أرشفة</span></a><?php endif; ?>
 </div></td>
 </tr>
