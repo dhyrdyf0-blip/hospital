@@ -107,9 +107,9 @@ const num=(sql,args=[])=>Number(Object.values(query(sql,args)[0])[0]);
       doctor:['dashboard','patients','appointments','medical_records','laboratory'],
       reception:['dashboard','patients','doctors','appointments','admissions','billing'],
       pharmacist:['dashboard','pharmacy'],accountant:['dashboard','billing','reports'],
-      lab:['dashboard','laboratory'],nurse:['dashboard'],physician_assistant:['dashboard']
+      lab:['dashboard','laboratory'],nurse:['dashboard','clinical_staff'],physician_assistant:['dashboard','clinical_staff']
     };
-    const modules=['dashboard','patients','doctors','departments','appointments','medical_records','laboratory','pharmacy','admissions','billing','reports','auth'];
+    const modules=['dashboard','clinical_staff','patients','doctors','departments','appointments','medical_records','laboratory','pharmacy','admissions','billing','reports','auth'];
     for(const [role,allowed] of Object.entries(policy)){
       const user=await browser.newPage();await login(user,accounts[role].username,password);
       for(const module of modules){
