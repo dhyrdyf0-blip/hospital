@@ -15,7 +15,7 @@ function rx_session(int $id,string $role):void {$_SESSION=['user_id'=>$id,'name'
 function rx_insert(PDO $pdo,string $sql,array $args=[]):int {$pdo->prepare($sql)->execute($args);return (int)$pdo->lastInsertId();}
 function rx_submit(PDO $pdo,int $record,array $medicine,array $quantities,string $action):void {
     $pdo->beginTransaction();
-    try {save_record_prescription($pdo,$record,['rx_form'=>'1','rx_medicine'=>$medicine,'rx_quantity'=>$quantities,'rx_action'=>$action]);$pdo->commit();}
+    try {save_record_prescription($pdo,$record,['rx_form'=>'1','rx_medicine'=>$medicine,'rx_quantity'=>$quantities,'rx_dose'=>array_map(fn($id)=>$id===''?'':'تعليمات اختبارية معتمدة',$medicine),'rx_action'=>$action]);$pdo->commit();}
     catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
 }
 function rx_qty(PDO $pdo,int $id):int {$s=$pdo->prepare('SELECT quantity FROM medicines WHERE id=?');$s->execute([$id]);return (int)$s->fetchColumn();}
@@ -57,6 +57,7 @@ try {
     rx_expect(rx_qty($pdo,$m1)===10&&rx_qty($pdo,$m2)===2,'approval leaves stock unchanged');
     rx_expect((int)$pdo->query("SELECT COUNT(*) FROM prescriptions WHERE status='approved'")->fetchColumn()===1,'approved queue includes prescription');
     rx_expect((int)$pdo->query('SELECT COUNT(*) FROM prescription_items')->fetchColumn()===2,'exact approved items');
+    rx_expect(count(array_filter(hospital_rx_items($pdo,$id),fn($i)=>$i['dose_instructions']==='تعليمات اختبارية معتمدة'))===2,'per-item clinical instructions stored');
     rx_rejected(fn()=>rx_submit($pdo,$record,[(string)$m1],['1'],'approve'),'immutable approved items');
     rx_rejected(fn()=>hospital_dispense_prescription($pdo,$id),'doctor cannot dispense');
     rx_session($admin,'admin');
@@ -67,10 +68,16 @@ try {
     rx_rejected(fn()=>hospital_dispense_prescription($pdo,$id),'insufficient second medicine');
     rx_expect(rx_qty($pdo,$m1)===10&&rx_qty($pdo,$m2)===2,'no partial deduction on shortage');
     rx_expect((int)$pdo->query('SELECT COUNT(*) FROM medicine_stock_movements')->fetchColumn()===0&&hospital_rx_get($pdo,$record)['status']==='approved','no movement or status change on shortage');
+    rx_expect(hospital_start_dispensing($pdo,$id)&&!hospital_start_dispensing($pdo,$id),'explicit start is durable and idempotent');
+    $started=hospital_rx_get($pdo,$record);
+    rx_expect($started['status']==='in_progress'&&(int)$started['started_by']===$pharmacist&&$started['started_at']!==null&&rx_qty($pdo,$m1)===10&&rx_qty($pdo,$m2)===2,'start records actor and time without stock');
+    rx_rejected(fn()=>hospital_dispense_prescription($pdo,$id),'shortage while in progress');
+    rx_expect(hospital_rx_get($pdo,$record)['status']==='in_progress'&&rx_qty($pdo,$m1)===10&&rx_qty($pdo,$m2)===2,'in-progress failure preserves request');
     $pdo->prepare('UPDATE medicines SET quantity=5 WHERE id=?')->execute([$m2]);
     rx_expect(hospital_dispense_prescription($pdo,$id),'successful dispense');
     rx_expect(rx_qty($pdo,$m1)===7&&rx_qty($pdo,$m2)===1,'exact stock update');
-    rx_expect(hospital_rx_get($pdo,$record)['status']==='dispensed','dispensed status');
+    $final=hospital_rx_get($pdo,$record);
+    rx_expect($final['status']==='dispensed'&&(int)$final['dispensed_by']===$pharmacist&&$final['dispensed_at']!==null,'dispensed status, actor and time');
     rx_expect(!hospital_dispense_prescription($pdo,$id),'repeat dispense is idempotent');
     rx_expect(rx_qty($pdo,$m1)===7&&rx_qty($pdo,$m2)===1,'no duplicate deduction');
     $moves=$pdo->query('SELECT medicine_id,quantity,quantity_before,quantity_after,actor_id FROM medicine_stock_movements ORDER BY medicine_id')->fetchAll();
@@ -79,10 +86,66 @@ try {
     rx_session($d1,'doctor');rx_rejected(fn()=>hospital_cancel_prescription($pdo,$record),'cannot cancel dispensed prescription');
     $second=rx_insert($pdo,"INSERT INTO medical_records(patient_id,doctor_id,diagnosis,prescription) VALUES(?,?,'QA second','Original free text')",[$patient,$doctor1]);
     rx_submit($pdo,$second,[(string)$m1],['1'],'approve');$secondId=(int)hospital_rx_get($pdo,$second)['id'];
-    hospital_cancel_prescription($pdo,$second);rx_expect(hospital_rx_get($pdo,$second)['status']==='cancelled','approved prescription can be cancelled before dispensing');
+    rx_session($pharmacist,'pharmacist');hospital_start_dispensing($pdo,$secondId);
+    rx_session($d1,'doctor');hospital_cancel_prescription($pdo,$second);rx_expect(hospital_rx_get($pdo,$second)['status']==='cancelled','in-progress prescription can be cancelled before dispensing');
     rx_session($pharmacist,'pharmacist');rx_rejected(fn()=>hospital_dispense_prescription($pdo,$secondId),'cancelled prescription cannot dispense');
+
+    // History contains completed and cancelled requests, with exact filters and immutable approved doses.
+    $history=hospital_dispensing_history($pdo,['patient'=>'QA-RX-1']);
+    rx_expect($history['total']===2&&count($history['items'][$id])===2,'both terminal requests and full items retained');
+    $history=hospital_dispensing_history($pdo,['patient'=>'Synthetic patient','status'=>'dispensed','from'=>date('Y-m-d'),'to'=>date('Y-m-d')]);
+    rx_expect($history['total']===1&&(int)$history['rows'][0]['id']===$id&&$history['rows'][0]['pharmacist']==='QA Pharmacist','patient/date/status filter and pharmacist');
+    rx_expect(hospital_dispensing_history($pdo,['patient'=>'QA-RX-1','status'=>'cancelled'])['total']===1,'cancelled history filter');
+    rx_expect(hospital_dispensing_history($pdo,['patient'=>'%'])['total']===0,'literal wildcard search');
+    rx_expect(hospital_dispensing_history($pdo,['from'=>'2000-01-01','to'=>'2000-01-02'])['total']===0,'non-matching dates excluded');
+    rx_rejected(fn()=>hospital_dispensing_history($pdo,['from'=>'2026-02-30']),'invalid date rejected');
+    rx_rejected(fn()=>hospital_dispensing_history($pdo,['status'=>'approved']),'history status validated');
+    rx_session($d1,'doctor');
+    rx_rejected(fn()=>hospital_dispensing_history($pdo,[]),'doctor cannot read pharmacy-wide history');
+    $third=rx_insert($pdo,"INSERT INTO medical_records(patient_id,doctor_id,diagnosis,prescription) VALUES(?,?,'QA concurrent','Unchanged note')",[$patient,$doctor1]);
+    rx_submit($pdo,$third,[(string)$m1],['2'],'approve');$thirdId=(int)hospital_rx_get($pdo,$third)['id'];
+    rx_rejected(fn()=>hospital_start_dispensing($pdo,$thirdId),'doctor cannot mark in progress');
+    rx_session($pharmacist,'pharmacist');
+    // Independent PHP processes have separate database connections; both race for the same locked record.
+    $code=<<<'PHP'
+require "config/database.php";
+require_once "includes/prescriptions.php";
+if (!str_starts_with(DB_NAME,"hospital_prescription_test_")||getenv("SHIFA_TEST_WRITES")!=="1") exit(8);
+$_SESSION=["user_id"=>(int)$argv[2],"name"=>"Synthetic race","role"=>"pharmacist"];
+echo hospital_dispense_prescription($pdo,(int)$argv[1])?"1":"0";
+PHP;
+    $processes=[];
+    $pdo->beginTransaction();
+    try {
+        $s=$pdo->prepare('SELECT id FROM medical_records WHERE id=? FOR UPDATE');$s->execute([$third]);$s->fetchColumn();$s->closeCursor();
+        for($i=0;$i<2;$i++) {
+            $pipes=[];
+            $process=proc_open([PHP_BINARY,'-r',$code,(string)$thirdId,(string)$pharmacist],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes,dirname(__DIR__));
+            if(!is_resource($process))throw new RuntimeException('Unable to launch isolated concurrent PHP process');
+            fclose($pipes[0]);$processes[]=[$process,$pipes[1],$pipes[2]];
+        }
+        usleep(250000);
+    } finally {if($pdo->inTransaction())$pdo->commit();}
+    $results=[];
+    foreach($processes as [$process,$stdout,$stderr]) {
+        $out=trim(stream_get_contents($stdout));$err=trim(stream_get_contents($stderr));fclose($stdout);fclose($stderr);$exit=proc_close($process);
+        if($exit!==0)throw new RuntimeException('Concurrent dispense test failed: '.$err);
+        $results[]=$out;
+    }
+    sort($results);
+    rx_expect($results===['0','1']&&rx_qty($pdo,$m1)===5&&hospital_rx_get($pdo,$third)['status']==='dispensed','concurrent requests deduct exactly once');
+    rx_expect((int)$pdo->query('SELECT COUNT(*) FROM medicine_stock_movements')->fetchColumn()===3,'one stock movement from concurrent dispense');
+    // Emulate a pre-v5 item with unrecorded dosage; rerun is additive and does not invent it.
+    $pdo->prepare('UPDATE prescription_items SET dose_instructions=NULL WHERE prescription_id=?')->execute([$thirdId]);
+    require_once __DIR__.'/../database/migrations/dispensing_queue.php';
+    hospital_dispensing_queue_migrate($pdo);hospital_dispensing_queue_migrate($pdo);
+    rx_expect(hospital_rx_items($pdo,$thirdId)[0]['dose_instructions']===null,'legacy missing dosage remains unknown');
+    // Archived patient/doctor records still retain history and are visible in it.
+    $pdo->prepare('UPDATE patients SET archived_at=NOW() WHERE id=?')->execute([$patient]);
+    rx_expect(hospital_dispensing_history($pdo,['patient'=>'QA-RX-1'])['total']===3,'archived patient does not erase history');
+
     initialize_database($pdo);
-    rx_expect(rx_qty($pdo,$m1)===7&&hospital_rx_get($pdo,$record)['status']==='dispensed','migration rerun retains prescription and stock');
+    rx_expect(rx_qty($pdo,$m1)===5&&hospital_rx_get($pdo,$record)['status']==='dispensed','migration rerun retains prescription and stock');
     rx_expect($pdo->query('SELECT prescription FROM medical_records WHERE id='.(int)$record)->fetchColumn()==='Original free text','legacy notes preserved');
     echo "PASS: $checks structured prescription, account authorization, units, stock and migration checks.\n";
 } finally {$pdo->exec('DROP DATABASE `'.DB_NAME.'`');}

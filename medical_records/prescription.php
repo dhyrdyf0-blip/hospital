@@ -28,6 +28,6 @@ render_page_heading($page_title,'المريض والطبيب مرتبطان با
 <?php if(trim((string)$record['prescription'])!==''): ?><h3>الملاحظات والوصفة النصية</h3><p><?= nl2br(e($record['prescription'])) ?></p><?php endif; ?>
 <?php if($error):?><div class="alert danger" role="alert"><?= e($error) ?></div><?php endif; ?>
 <?php if(!$rx||$rx['status']==='draft'):?><form method="post" class="form-grid"><input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>"><?php prescription_fields($pdo,$recordId,$error?$_POST:null);?><div class="form-actions"><button type="submit" class="btn primary">حفظ الوصفة</button></div></form><?php else: render_record_prescription($pdo,$recordId); endif; ?>
-<?php if($rx&&$rx['status']==='approved'):?><form method="post" class="form-grid" data-confirm="إلغاء الوصفة المعتمدة؟ لن يمكن صرفها بعد الإلغاء."><input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>"><input type="hidden" name="cancel_prescription" value="1"><div class="form-actions"><button type="submit" class="btn danger">إلغاء الوصفة قبل الصرف</button></div></form><?php endif; ?>
+<?php if($rx&&in_array($rx['status'],['approved','in_progress'],true)):?><form method="post" class="form-grid" data-confirm="إلغاء الوصفة المعتمدة؟ لن يمكن صرفها بعد الإلغاء."><input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>"><input type="hidden" name="cancel_prescription" value="1"><div class="form-actions"><button type="submit" class="btn danger">إلغاء الوصفة قبل الصرف</button></div></form><?php endif; ?>
 </div>
 <?php require __DIR__.'/../includes/footer.php'; ?>
