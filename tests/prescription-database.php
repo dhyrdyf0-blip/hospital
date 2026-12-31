@@ -96,6 +96,11 @@ try {
     $history=hospital_dispensing_history($pdo,['patient'=>'Synthetic patient','status'=>'dispensed','from'=>date('Y-m-d'),'to'=>date('Y-m-d')]);
     rx_expect($history['total']===1&&(int)$history['rows'][0]['id']===$id&&$history['rows'][0]['pharmacist']==='QA Pharmacist','patient/date/status filter and pharmacist');
     rx_expect(hospital_dispensing_history($pdo,['patient'=>'QA-RX-1','status'=>'cancelled'])['total']===1,'cancelled history filter');
+    // Older/imported requests can have no approval timestamp; creation date is the documented fallback.
+    $pdo->prepare('UPDATE prescriptions SET approved_at=NULL WHERE id=?')->execute([$secondId]);
+    $cancelledCreated=(string)hospital_rx_get($pdo,$second)['created_at'];
+    $legacyHistory=hospital_dispensing_history($pdo,['patient'=>'QA-RX-1','status'=>'cancelled','from'=>substr($cancelledCreated,0,10),'to'=>substr($cancelledCreated,0,10)]);
+    rx_expect($legacyHistory['total']===1&&$legacyHistory['rows'][0]['request_at']===$cancelledCreated,'legacy null approval date uses request creation date');
     rx_expect(hospital_dispensing_history($pdo,['patient'=>'%'])['total']===0,'literal wildcard search');
     rx_expect(hospital_dispensing_history($pdo,['from'=>'2000-01-01','to'=>'2000-01-02'])['total']===0,'non-matching dates excluded');
     rx_rejected(fn()=>hospital_dispensing_history($pdo,['from'=>'2026-02-30']),'invalid date rejected');

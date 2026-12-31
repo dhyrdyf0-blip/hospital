@@ -355,13 +355,13 @@ function hospital_dispensing_history(PDO $pdo,array $filters): array {
         $conditions[]="(p.full_name LIKE ? ESCAPE '!' OR p.patient_number LIKE ? ESCAPE '!')";
         $params[]=$term;$params[]=$term;
     }
-    if ($from!=='') {$conditions[]='r.approved_at>=?';$params[]=$from.' 00:00:00';}
-    if ($to!=='') {$conditions[]='r.approved_at<=?';$params[]=$to.' 23:59:59';}
+    if ($from!=='') {$conditions[]='COALESCE(r.approved_at,r.created_at)>=?';$params[]=$from.' 00:00:00';}
+    if ($to!=='') {$conditions[]='COALESCE(r.approved_at,r.created_at)<=?';$params[]=$to.' 23:59:59';}
     if ($status!=='') {$conditions[]='r.status=?';$params[]=$status;}
     $sql=' FROM prescriptions r JOIN patients p ON p.id=r.patient_id JOIN doctors d ON d.id=r.doctor_id LEFT JOIN users u ON u.id=r.dispensed_by LEFT JOIN users cu ON cu.id=r.cancelled_by WHERE '.implode(' AND ',$conditions);
     $s=$pdo->prepare('SELECT COUNT(*)'.$sql);$s->execute($params);$total=(int)$s->fetchColumn();
     $pages=max(1,(int)ceil($total/$size));$page=max(1,min($page,$pages));
-    $s=$pdo->prepare('SELECT r.*,p.full_name patient,p.patient_number,d.full_name doctor,u.full_name pharmacist,cu.full_name cancelled_actor'.$sql.' ORDER BY COALESCE(r.dispensed_at,r.cancelled_at,r.approved_at) DESC,r.id DESC LIMIT ? OFFSET ?');
+    $s=$pdo->prepare('SELECT r.*,COALESCE(r.approved_at,r.created_at) request_at,p.full_name patient,p.patient_number,d.full_name doctor,u.full_name pharmacist,cu.full_name cancelled_actor'.$sql.' ORDER BY COALESCE(r.dispensed_at,r.cancelled_at,r.approved_at,r.created_at) DESC,r.id DESC LIMIT ? OFFSET ?');
     foreach($params as $i=>$param)$s->bindValue($i+1,$param,PDO::PARAM_STR);
     $s->bindValue(count($params)+1,$size,PDO::PARAM_INT);
     $s->bindValue(count($params)+2,($page-1)*$size,PDO::PARAM_INT);

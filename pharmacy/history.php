@@ -24,7 +24,7 @@ function history_page_url(array $history,int $page):string {
 <div class="table-wrap" role="region" tabindex="0" aria-label="سجل الصرف"><table><thead><tr><th>رقم الطلب</th><th>المريض</th><th>الطبيب</th><th>تاريخ ووقت الطلب</th><th>الأدوية والكميات والجرعات</th><th>الحالة</th><th>الصيدلي ووقت الصرف / الإلغاء</th><th>التفاصيل</th></tr></thead><tbody>
 <?php table_empty_state($history['rows'],8,'لا توجد طلبات سابقة مطابقة للفلاتر.'); foreach($history['rows'] as $r):?>
 <tr>
-<td><?= (int)$r['id'] ?></td><td><?= e($r['patient']) ?><br><span class="muted"><?= e($r['patient_number']) ?></span></td><td><?= e($r['doctor']) ?></td><td><?= e($r['approved_at']) ?></td>
+<td><?= (int)$r['id'] ?></td><td><?= e($r['patient']) ?><br><span class="muted"><?= e($r['patient_number']) ?></span></td><td><?= e($r['doctor']) ?></td><td><?= e($r['request_at']) ?></td>
 <td><?php hospital_rx_render_items($history['items'][(int)$r['id']]??[]); ?></td>
 <td><?= e(hospital_rx_labels()[$r['status']]) ?></td>
 <td><?php if($r['status']==='dispensed'): ?><?= e($r['pharmacist']??'غير مسجل') ?><br><?= e($r['dispensed_at']) ?><?php else: ?>ألغي بواسطة <?= e($r['cancelled_actor']??'غير مسجل') ?><br><?= e($r['cancelled_at']) ?><?php endif; ?></td>
