@@ -47,7 +47,7 @@ require __DIR__.'/../includes/header.php';
 </tbody></table></div><?php render_table_pagination($doctors_table);?>
 </div>
 <?php if($admin): foreach($staffSections as $role=>$label):?>
-<div class="panel" id="staff-<?=e($role)?>"><h2 class="section-heading"><span><?=e($label)?></span></h2>
+<div class="panel" id="staff-<?=e($role)?>"><h2 class="section-heading"><span><?=e($label)?></span><?php if(in_array($role,['nurse','physician_assistant'],true)):?><a class="btn small primary" href="<?=e(BASE_URL.'/doctors/staff-create.php?role='.$role)?>">إضافة <?=e(display_label($role))?></a><?php endif;?></h2>
 <?php
 // Static role keys come exclusively from the application-owned map.
 $roleSql=$pdo->quote($role);

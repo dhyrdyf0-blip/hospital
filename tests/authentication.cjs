@@ -115,7 +115,7 @@ const pause = ms=>new Promise(resolve=>setTimeout(resolve,ms));
   // Each browser suite uses this same disposable instance. Collect every failure
   // rather than skipping later regressions after the first error.
   const suiteFailures=[];
-  for(const suite of ['staff-roles.cjs','user-management.cjs','record-editing.cjs','record-deletion.cjs','billing-workflow.cjs','prescription-workflow.cjs','visual-identity.cjs','error-pages.cjs','data-management.cjs','searchable-selects.cjs','table-pagination.cjs','form-select-invalidation.cjs','forms-rooms.cjs']) {
+  for(const suite of ['staff-roles.cjs','clinical-staff-access.cjs','user-management.cjs','record-editing.cjs','record-deletion.cjs','billing-workflow.cjs','prescription-workflow.cjs','visual-identity.cjs','error-pages.cjs','data-management.cjs','searchable-selects.cjs','table-pagination.cjs','form-select-invalidation.cjs','forms-rooms.cjs']) {
    try { await new Promise((resolve,reject)=>{
     const child=spawn(process.execPath,[path.join(__dirname,suite)],{cwd:root,env:{...environment,SHIFA_BASE_URL:base,SHIFA_TEST_PASSWORD:newPassword,SHIFA_TEST_WRITES:'1',SHIFA_EXPECT_FIXTURES:'1'},stdio:['ignore','pipe','pipe']});
     let output='';child.stdout.on('data',data=>output+=data);child.stderr.on('data',data=>output+=data);

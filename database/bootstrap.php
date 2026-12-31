@@ -67,6 +67,7 @@ function initialize_database(PDO $pdo): void {
     require_once __DIR__.'/../includes/data_management.php';
     initialize_data_management($pdo);
     initialize_clinical_workflows($pdo);
+    initialize_dispensing_and_staff_access($pdo);
 }
 
 // Version 4 is additive and resumable. MySQL DDL commits implicitly; each
@@ -91,6 +92,27 @@ function initialize_clinical_workflows(PDO $pdo): void {
         hospital_prescriptions_migrate($pdo);
         hospital_billing_migrate($pdo);
         $pdo->exec('INSERT INTO app_migrations(version) VALUES(4)');
+    } finally {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$lock]);
+    }
+}
+
+// Version 5 extends existing prescriptions and staff authorization. No historical
+// rows are deleted; each component is independently repeatable after an interrupted DDL.
+function initialize_dispensing_and_staff_access(PDO $pdo): void {
+    if ($pdo->query('SELECT version FROM app_migrations WHERE version=5')->fetchColumn()) return;
+    $lock='hospital_workflows_v5_'.substr(hash('sha256', DB_NAME),0,36);
+    $statement=$pdo->prepare('SELECT GET_LOCK(?,30)');
+    $statement->execute([$lock]);
+    if ((int)$statement->fetchColumn() !== 1) throw new RuntimeException('Dispensing and staff migration lock unavailable.');
+    try {
+        if ($pdo->query('SELECT version FROM app_migrations WHERE version=5')->fetchColumn()) return;
+        require_once __DIR__.'/migrations/dispensing_queue.php';
+        require_once __DIR__.'/migrations/clinical_staff_access.php';
+        hospital_dispensing_queue_migrate($pdo);
+        hospital_clinical_staff_access_migrate($pdo);
+        $pdo->exec('INSERT INTO app_migrations(version) VALUES(5)');
     } finally {
         if ($pdo->inTransaction()) $pdo->rollBack();
         $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$lock]);

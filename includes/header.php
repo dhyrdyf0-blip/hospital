@@ -18,6 +18,7 @@
 <?php
 $navigation=[
     'dashboard'=>['لوحة التحكم','dashboard/index.php','dashboard'],
+    'clinical_staff'=>['مرضى ومواعيد أطبائي','clinical_staff/index.php','appointments'],
     'patients'=>['المرضى','patients/index.php','patients'],
     'doctors'=>['الطاقم الطبي','doctors/index.php','doctors'],
     'departments'=>['الأقسام','departments/index.php','departments'],

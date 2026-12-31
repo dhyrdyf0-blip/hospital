@@ -27,6 +27,7 @@ const base=process.env.SHIFA_BASE_URL;
   csrf=await token(`patients/edit.php?id=${id}`);
   const original=await page.locator('form.form-grid').evaluate(f=>Object.fromEntries(new FormData(f)));
   response=await page.request.post(`${base}/patients/edit.php?id=${id}`,{form:{...original,phone:'0592222222'}});assert.equal(response.status(),200);
+  for(const table of ['clinical_staff_assignments','clinical_staff_nursing','clinical_staff_preparations'])assert.deepEqual(query('SELECT * FROM '+table+' ORDER BY id'),snapshot.tables[table],'Clinical staff records survive restore: '+table);
   assert.equal(query('SELECT phone FROM patients WHERE id=?',[id])[0].phone,'0592222222');
   let audit=query("SELECT * FROM audit_events WHERE entity='patients' AND record_id=? ORDER BY id",[id]);
   assert(audit.some(r=>r.action==='create'&&r.actor_id===1));assert(audit.some(r=>r.action==='update'&&r.actor_id===1));assert(!JSON.stringify(audit).includes(patient.full_name));
@@ -59,6 +60,11 @@ const base=process.env.SHIFA_BASE_URL;
   csrf=await token('admin/backups.php');response=await page.request.post(`${base}/admin/backups.php`,{form:{csrf,action:'create'}});assert.equal(response.status(),200);
   const directory=path.join(path.dirname(process.env.APP_LOG_DIR),'.hospital-private','backups');const names=fs.readdirSync(directory).filter(n=>/^backup-.*\.json$/.test(n));assert(names.length>0);const name=names.sort().at(-1);
   response=await page.request.post(`${base}/admin/backups.php`,{form:{csrf,action:'download',name}});assert.equal(response.status(),200);assert(response.headers()['content-disposition'].includes('attachment'));const backup=await response.body();const wrapper=JSON.parse(backup);assert.equal(wrapper.format,'shifa-backup-v1');
+  const snapshot=JSON.parse(Buffer.from(wrapper.payload,'base64').toString());
+  for(const table of ['clinical_staff_assignments','clinical_staff_nursing','clinical_staff_preparations']){
+   assert(Array.isArray(snapshot.tables[table]),'Clinical staff table included in backup: '+table);
+   assert.deepEqual(snapshot.tables[table],query('SELECT * FROM '+table+' ORDER BY id'),'Clinical staff backup content: '+table);
+  }
   assert.equal((await page.request.post(`${base}/admin/backups.php`,{form:{csrf:'bad',action:'download',name}})).status(),419);
   const regular='qa_data_reception';db('$pdo->prepare("INSERT INTO users(full_name,username,password,role) VALUES(?,?,?,?)")->execute([$argv[1],$argv[1],password_hash($argv[2],PASSWORD_DEFAULT),"reception"]);echo "true";',regular,process.env.SHIFA_TEST_PASSWORD);
   const memberContext=await browser.newContext();const member=await memberContext.newPage();await login(member,regular);
