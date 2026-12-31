@@ -51,6 +51,7 @@ require __DIR__.'/../includes/header.php';?>
 <div class="panel"><?php if($error):?><div class="alert danger" role="alert"><?=e($error)?></div><?php endif;?>
 <dl class="record-summary"><div><dt>الاسم</dt><dd><?=e($record['full_name'])?></dd></div><div><dt>الحساب</dt><dd><?=e($record['username'])?></dd></div><div><dt>الدور</dt><dd><?=e(display_label($record['role']))?></dd></div></dl>
 <form method="post" class="form-grid"><input type="hidden" name="csrf" value="<?=e(csrf_token())?>">
+<?php if($isClinical):?><label>رقم التواصل<input type="tel" name="contact_phone" maxlength="30" value="<?=e($record['contact_phone']??'')?>"></label><?php endif;?>
 <?php clinical_staff_render_assignments($departments,$doctors,$record['department_id']===null?null:(int)$record['department_id'],$selected,$isClinical);?>
 <div class="form-actions"><button class="btn primary">حفظ التعديلات</button></div></form>
 <?php if($isClinical):?>

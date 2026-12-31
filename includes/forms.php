@@ -71,6 +71,11 @@ function handle_record_creation(string $module): never {
         $newId=(int)$pdo->lastInsertId();
         audit_mutation($pdo, 'create', $table, $newId);
         if($module==='auth') hospital_sync_staff_account($pdo,$newId);
+        if($module==='patients'&&($_SESSION['role']??'')==='doctor'){
+            require_once __DIR__.'/patient_team.php';
+            $doctor=patient_team_doctor($pdo,true);
+            patient_team_apply($pdo,$newId,(int)$doctor['id'],$_POST);
+        }
         if($module==='admissions') {
             $pdo->prepare("UPDATE rooms SET status='occupied' WHERE id=?")->execute([$values['room_id']]);
             audit_mutation($pdo, 'update', 'rooms', (int)$values['room_id']);

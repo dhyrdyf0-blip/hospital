@@ -45,7 +45,7 @@ try {
     foreach (['users'=>$admin,'staff_profiles'=>$staff,'patients'=>$patient,'doctors'=>$doctor,'medicines'=>$medicine,'medical_records'=>$record,'prescriptions'=>$rx,'prescription_items'=>$item,'medicine_stock_movements'=>$movement] as $table=>$id) {
         $stmt=$pdo->prepare("SELECT * FROM `$table` WHERE id=?");$stmt->execute([$id]);$retained[$table]=[$id,$stmt->fetch()];
     }
-    initialize_database($pdo);
+    initialize_dispensing_and_staff_access($pdo);
     v5_check((int)$pdo->query('SELECT MAX(version) FROM app_migrations')->fetchColumn()===5,'Upgrade marker');
     foreach ($retained as $table=>[$id,$before]) {
         $stmt=$pdo->prepare("SELECT * FROM `$table` WHERE id=?");$stmt->execute([$id]);$after=$stmt->fetch();
@@ -58,7 +58,7 @@ try {
     }
     // Emulate a DDL interruption after schema changes but before the version marker.
     $pdo->exec('DELETE FROM app_migrations WHERE version=5');
-    initialize_database($pdo);
+    initialize_dispensing_and_staff_access($pdo);
     v5_check((int)$pdo->query('SELECT COUNT(*) FROM app_migrations')->fetchColumn()===5,'Repeated v5 completes once');
     v5_check((int)$pdo->query("SELECT quantity FROM medicines WHERE id=".$medicine)->fetchColumn()===8,'Migration never dispenses stock');
     v5_check((int)$pdo->query('SELECT COUNT(*) FROM medicine_stock_movements')->fetchColumn()===1,'No repeated stock movement');

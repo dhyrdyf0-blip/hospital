@@ -14,7 +14,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     try{$saved=clinical_staff_schedule($pdo,$_POST,$id);flash('تم حفظ الموعد بنجاح.');redirect('clinical_staff/detail.php?id='.$saved);}
     catch(Throwable $e){$error=$e instanceof DomainException?$e->getMessage():operation_error($e,'تعذر حفظ الموعد. قد يكون التوقيت محجوزًا لهذا الطبيب.');}
 }
-$patients=$pdo->query('SELECT p.id,p.patient_number,p.full_name FROM patients p WHERE p.archived_at IS NULL AND '.clinical_staff_patient_predicate(clinical_staff_doctor_ids($scope)).' ORDER BY p.full_name,p.id')->fetchAll();
+$patients=$pdo->query('SELECT p.id,p.patient_number,p.full_name FROM patients p WHERE p.archived_at IS NULL AND '.clinical_staff_patient_predicate($scope).' ORDER BY p.full_name,p.id')->fetchAll();
 $page_title=$current?'تنظيم الموعد':'حجز موعد';require __DIR__.'/../includes/header.php';?>
 <div class="form-page"><?php render_page_heading($page_title,'الحجز للمرضى المرتبطين بالطبيب المحدد فقط. لا يمكن إكمال زيارة طبية أو نقل الموعد إلى مريض أو طبيب آخر.','appointments',['label'=>'عودة إلى القائمة','path'=>'clinical_staff/index.php','secondary'=>true]);?>
 <div class="panel"><?php if($error):?><div class="alert danger" role="alert"><?=e($error)?></div><?php endif;?>

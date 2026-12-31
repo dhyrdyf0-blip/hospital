@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/patient_team.php';
 
 function clinical_modules(): array {
     return ['appointments'=>hospital_module_roles('appointments'),
@@ -110,6 +111,7 @@ function clinical_patient_access(PDO $pdo,int $patientId): bool {
     $doctor=clinical_doctor($pdo);
     if (!$doctor) return true; // role restricted by page; reception is demographic-only
     $doctorId=(int)$doctor['id'];
+    if(patient_team_current($pdo,$patientId,$doctorId))return true;
     // At least one assignment for this patient; direct medical-record/lab creation remains an explicit patient choice.
     foreach (['appointments','medical_records','lab_requests'] as $table) {
         $s=$pdo->prepare("SELECT id FROM `$table` WHERE patient_id=? AND doctor_id=? AND archived_at IS NULL LIMIT 1");
@@ -169,6 +171,13 @@ function clinical_form_values(PDO $pdo,string $module,array $fields,array $input
 function clinical_write_record(PDO $pdo,string $module,array $fields,array $input,?array $current=null): int {
     $values=clinical_form_values($pdo,$module,$fields,$input,$current);
     $table=record_edit_definitions()[$module]['table'];
+    if($module==='medical_records'){
+        if($current&&((int)$current['patient_id']!==(int)$values['patient_id']||(int)$current['doctor_id']!==(int)$values['doctor_id'])){
+            $s=$pdo->prepare('SELECT id FROM clinical_team_tasks WHERE medical_record_id=? LIMIT 1 FOR UPDATE');$s->execute([$current['id']]);
+            if($s->fetchColumn())throw new DomainException('السجل مرتبط بمهام فريق؛ لا يمكن نقل المريض أو الطبيب.');
+        }
+        if(($_SESSION['role']??'')==='doctor')patient_team_apply($pdo,(int)$values['patient_id'],(int)$values['doctor_id'],$input);
+    }
     if ($current) {
         $assignments=implode(',',array_map(static fn($field)=>"`$field`=?",array_keys($values)));
         $pdo->prepare("UPDATE `$table` SET $assignments WHERE id=?")->execute([...array_values($values),$current['id']]);

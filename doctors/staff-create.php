@@ -30,6 +30,7 @@ $page_title='إضافة '.display_label($role);require __DIR__.'/../includes/hea
 <form method="post" class="form-grid"><input type="hidden" name="csrf" value="<?=e(csrf_token())?>">
 <label>الاسم الكامل<input name="full_name" maxlength="150" required value="<?=e($fullName)?>"></label>
 <label>اسم المستخدم<input name="username" maxlength="80" required autocomplete="off" value="<?=e($username)?>"></label>
+<label>رقم التواصل<input type="tel" name="contact_phone" maxlength="30"></label>
 <label>كلمة المرور<input type="password" name="password" required minlength="12" maxlength="72" autocomplete="new-password"></label>
 <p>استخدم 12 حرفًا على الأقل مع حرف كبير وصغير ورقم ورمز.</p>
 <?php clinical_staff_render_assignments($departments,$doctors,$department,$selected);?>

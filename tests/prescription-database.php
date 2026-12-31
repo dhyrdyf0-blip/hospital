@@ -15,7 +15,8 @@ function rx_session(int $id,string $role):void {$_SESSION=['user_id'=>$id,'name'
 function rx_insert(PDO $pdo,string $sql,array $args=[]):int {$pdo->prepare($sql)->execute($args);return (int)$pdo->lastInsertId();}
 function rx_submit(PDO $pdo,int $record,array $medicine,array $quantities,string $action):void {
     $pdo->beginTransaction();
-    try {save_record_prescription($pdo,$record,['rx_form'=>'1','rx_medicine'=>$medicine,'rx_quantity'=>$quantities,'rx_dose'=>array_map(fn($id)=>$id===''?'':'تعليمات اختبارية معتمدة',$medicine),'rx_action'=>$action]);$pdo->commit();}
+    global $rxTeam;
+    try {save_record_prescription($pdo,$record,[...$rxTeam,'rx_form'=>'1','rx_medicine'=>$medicine,'rx_quantity'=>$quantities,'rx_dose'=>array_map(fn($id)=>$id===''?'':'تعليمات اختبارية معتمدة',$medicine),'rx_action'=>$action]);$pdo->commit();}
     catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
 }
 function rx_qty(PDO $pdo,int $id):int {$s=$pdo->prepare('SELECT quantity FROM medicines WHERE id=?');$s->execute([$id]);return (int)$s->fetchColumn();}
@@ -30,6 +31,13 @@ try {
     $specialty=(int)$pdo->query('SELECT id FROM specialties ORDER BY id LIMIT 1')->fetchColumn();
     $doctor1=rx_insert($pdo,"INSERT INTO doctors(user_id,department_id,specialty_id,full_name) VALUES(?,?,?,'QA Doctor 1')",[$d1,$department,$specialty]);
     $doctor2=rx_insert($pdo,"INSERT INTO doctors(user_id,department_id,specialty_id,full_name) VALUES(?,?,?,'QA Doctor 2')",[$d2,$department,$specialty]);
+    $rxTeam=[];
+    foreach(['nurse'=>'nurse_profile_id','physician_assistant'=>'assistant_profile_id'] as $role=>$field){
+        $uid=rx_insert($pdo,'INSERT INTO users(full_name,username,password,role) VALUES(?,?,?,?)',[$role,'qa_rx_'.$role,'test-hash',$role]);
+        $profile=rx_insert($pdo,'INSERT INTO staff_profiles(user_id,department_id) VALUES(?,?)',[$uid,$department]);
+        rx_insert($pdo,'INSERT INTO clinical_staff_assignments(staff_profile_id,doctor_id) VALUES(?,?)',[$profile,$doctor1]);
+        $rxTeam[$field]=(string)$profile;
+    }
     $patient=rx_insert($pdo,"INSERT INTO patients(patient_number,full_name,gender) VALUES('QA-RX-1','Synthetic patient','male')");
     $record=rx_insert($pdo,"INSERT INTO medical_records(patient_id,doctor_id,diagnosis,prescription) VALUES(?,?,'Synthetic diagnosis','Original free text')",[$patient,$doctor1]);
     $legacy=rx_insert($pdo,"INSERT INTO medicines(name,quantity) VALUES('QA medicine no known unit',10)");

@@ -11,6 +11,7 @@ function hospital_module_roles(string $module): array {
     return [
         'dashboard'=>array_keys(hospital_role_labels()),
         'clinical_staff'=>['nurse','physician_assistant'],
+        'team'=>['doctor'],
         'patients'=>['admin','reception','doctor'],
         'doctors'=>['admin','reception'],
         'departments'=>['admin'],

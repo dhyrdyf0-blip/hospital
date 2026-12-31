@@ -115,6 +115,10 @@ function save_record_prescription(PDO $pdo,int $recordId,array $post): void {
     if (!$pdo->inTransaction()) throw new LogicException('Prescription requires the clinical transaction.');
     $record=hospital_rx_record($pdo,$recordId,true);
     $actor=hospital_rx_actor($pdo,['admin','doctor']);
+    if($actor['role']==='doctor'){
+        require_once __DIR__.'/patient_team.php';
+        patient_team_apply($pdo,(int)$record['patient_id'],(int)$record['doctor_id'],$post);
+    }
     $existing=hospital_rx_get($pdo,$recordId,true);
     if ($existing&&$existing['status']!=='draft') throw new DomainException('الوصفة معتمدة أو منتهية؛ لا يمكن تعديل بنودها.');
     $action=$post['rx_action']??'draft';
