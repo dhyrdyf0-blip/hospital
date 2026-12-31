@@ -9,7 +9,8 @@ function managed_tables(): array {
 // Dependent, immutable line/movement records are included in backup/restore,
 // but are not separately archivable. Dependency order matters.
 function backup_tables(): array {
-    return array_merge(managed_tables(), ['prescriptions','prescription_items','medicine_stock_movements','invoice_items']);
+    return array_merge(managed_tables(), ['prescriptions','prescription_items','medicine_stock_movements','invoice_items',
+        'clinical_staff_assignments','clinical_staff_nursing','clinical_staff_preparations']);
 }
 function managed_table_sql(string $table): string {
     if (!in_array($table, managed_tables(), true)) throw new InvalidArgumentException('Invalid table.');

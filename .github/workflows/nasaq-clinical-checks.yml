@@ -1,13 +1,13 @@
 name: Nasaq clinical workflow checks
 on:
   push:
-    branches: [feature/nasaq-clinical-workflows]
+    branches: [feature/nasaq-clinical-workflows, feature/nasaq-dispensing-staff]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   isolated:
-    if: github.ref == 'refs/heads/feature/nasaq-clinical-workflows'
+    if: github.ref == 'refs/heads/feature/nasaq-clinical-workflows' || github.ref == 'refs/heads/feature/nasaq-dispensing-staff'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     services:
@@ -54,6 +54,7 @@ jobs:
           php tests/forms-reference-unit.php
           php tests/prescription-database.php
           php tests/database-bootstrap.php
+          php tests/v5-migration.php
           export DB_NAME=hospital_portable_test_ci
           php tests/infinityfree-portable.php
       - name: Auth, all-role, workflow and responsive regression checks

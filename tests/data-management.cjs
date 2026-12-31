@@ -59,6 +59,11 @@ const base=process.env.SHIFA_BASE_URL;
   csrf=await token('admin/backups.php');response=await page.request.post(`${base}/admin/backups.php`,{form:{csrf,action:'create'}});assert.equal(response.status(),200);
   const directory=path.join(path.dirname(process.env.APP_LOG_DIR),'.hospital-private','backups');const names=fs.readdirSync(directory).filter(n=>/^backup-.*\.json$/.test(n));assert(names.length>0);const name=names.sort().at(-1);
   response=await page.request.post(`${base}/admin/backups.php`,{form:{csrf,action:'download',name}});assert.equal(response.status(),200);assert(response.headers()['content-disposition'].includes('attachment'));const backup=await response.body();const wrapper=JSON.parse(backup);assert.equal(wrapper.format,'shifa-backup-v1');
+  const snapshot=JSON.parse(Buffer.from(wrapper.payload,'base64').toString());
+  for(const table of ['clinical_staff_assignments','clinical_staff_nursing','clinical_staff_preparations']){
+   assert(Array.isArray(snapshot.tables[table]),'Clinical staff table included in backup: '+table);
+   assert.deepEqual(snapshot.tables[table],query('SELECT * FROM '+table+' ORDER BY id'),'Clinical staff backup content: '+table);
+  }
   assert.equal((await page.request.post(`${base}/admin/backups.php`,{form:{csrf:'bad',action:'download',name}})).status(),419);
   const regular='qa_data_reception';db('$pdo->prepare("INSERT INTO users(full_name,username,password,role) VALUES(?,?,?,?)")->execute([$argv[1],$argv[1],password_hash($argv[2],PASSWORD_DEFAULT),"reception"]);echo "true";',regular,process.env.SHIFA_TEST_PASSWORD);
   const memberContext=await browser.newContext();const member=await memberContext.newPage();await login(member,regular);
@@ -78,6 +83,7 @@ const base=process.env.SHIFA_BASE_URL;
   // Restore the real snapshot; the current audit trail stays append-only and sessions expire.
   query('UPDATE patients SET phone=? WHERE id=?',['AFTER-BACKUP',id]);const auditBefore=query('SELECT COUNT(*) AS n FROM audit_events')[0].n;
   response=await page.request.post(`${base}/admin/backups.php`,{form:{...restoreForm,name},maxRedirects:0});assert.equal(response.status(),302);assert(response.headers().location.endsWith('/auth/login.php'));
+  for(const table of ['clinical_staff_assignments','clinical_staff_nursing','clinical_staff_preparations'])assert.deepEqual(query('SELECT * FROM '+table+' ORDER BY id'),snapshot.tables[table],'Clinical staff records survive restore: '+table);
   assert.equal(query('SELECT phone FROM patients WHERE id=?',[id])[0].phone,'0592222222');assert(query('SELECT COUNT(*) AS n FROM audit_events')[0].n>auditBefore);assert.equal(query("SELECT action FROM audit_events ORDER BY id DESC LIMIT 1")[0].action,'restore_database');assert.notEqual(query("SELECT setting_value FROM app_settings WHERE setting_key='security_epoch'")[0].setting_value,epoch);assert(fs.readdirSync(directory).filter(n=>/^backup-.*\.json$/.test(n)).length>=3);
   await secondAdmin.goto(`${base}/patients/index.php`);assert(secondAdmin.url().endsWith('/auth/login.php'),'Restoration revokes even unchanged administrator credentials');
   await member.goto(`${base}/patients/index.php`);assert(member.url().endsWith('/auth/login.php'));await login(page);

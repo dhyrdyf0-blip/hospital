@@ -198,16 +198,8 @@ function clinical_create_post(string $module): never {
         if ($pdo->inTransaction()) $pdo->rollBack();
         if ($module==='medical_records') {
             // Only bounded input values are preserved in this short-lived session.
-            $rx=[];
-            foreach (['rx_medicine','rx_quantity'] as $key) {
-                if (is_array($_POST[$key]??null) && array_is_list($_POST[$key])) {
-                    $rx[$key]=array_map(static fn($v)=>is_string($v)?substr($v,0,20):'',array_slice($_POST[$key],0,20));
-                }
-            }
-            if (isset($rx['rx_medicine'],$rx['rx_quantity']) && count($rx['rx_medicine'])===count($rx['rx_quantity'])) {
-                $rx['rx_action']=($_POST['rx_action']??null)==='approve'?'approve':'draft';
-                $_SESSION['clinical_rx_recovery'][$return]=$rx;
-            }
+            $rx=hospital_rx_recovery($_POST);
+            if ($rx!==null) $_SESSION['clinical_rx_recovery'][$return]=$rx;
         }
         preserve_form_failure($return,$fields,$error instanceof DomainException?$error->getMessage():operation_error($error,'تعذرت الإضافة. راجع البيانات وأعد المحاولة.'));
     }

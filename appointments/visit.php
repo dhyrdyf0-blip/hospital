@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__.'/../includes/functions.php';
 require_once __DIR__.'/../includes/clinical.php';
+require_once __DIR__.'/../includes/clinical_staff.php';
+require_once __DIR__.'/../includes/clinical_staff_entries_view.php';
 require_role(['admin','doctor']);clinical_require_doctor($pdo);
 $id=clinical_id($_GET['id']??'');
 if (!$id) render_error(404,'الزيارة غير موجودة','اختر زيارة صالحة.');
@@ -11,6 +13,7 @@ $s=$pdo->prepare("SELECT lr.*,t.test_name FROM lab_requests lr JOIN lab_tests t 
     WHERE lr.visit_id=? AND lr.archived_at IS NULL AND t.archived_at IS NULL
     AND lr.patient_id=? AND lr.doctor_id=? ORDER BY lr.id DESC");
 $s->execute([$id,$visit['patient_id'],$visit['doctor_id']]);$requests=$s->fetchAll();
+$nursing=clinical_staff_entries($pdo,$visit,'nursing');$preparations=clinical_staff_entries($pdo,$visit,'preparations');
 $page_title='الزيارة الطبية';require __DIR__.'/../includes/header.php';
 ?>
 <div class="form-page">
@@ -27,5 +30,6 @@ $page_title='الزيارة الطبية';require __DIR__.'/../includes/header.p
 <div class="table-wrap"><table><thead><tr><th>الفحص</th><th>الحالة</th><th>النتيجة</th><th>الإجراء</th></tr></thead><tbody>
 <?php table_empty_state($requests,4,'لا توجد طلبات فحوصات لهذه الزيارة.'); foreach($requests as $request): ?>
 <tr><td><?= e($request['test_name']) ?></td><td><?= status_badge((string)$request['status']) ?></td><td><?= e($request['result']) ?></td><td><?php render_record_edit_link('laboratory',(int)$request['id']); ?></td></tr>
-<?php endforeach; ?></tbody></table></div></div></div>
+<?php endforeach; ?></tbody></table></div></div>
+<?php clinical_staff_render_nursing($nursing);clinical_staff_render_preparations($preparations);?></div>
 <?php require __DIR__.'/../includes/footer.php'; ?>

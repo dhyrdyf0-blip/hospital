@@ -27,6 +27,48 @@ function hospital_rx_input(array $post): array {
     return $items;
 }
 
+/** Per-medicine clinical instructions are explicit, never inferred from stock quantity. */
+function hospital_rx_doses(array $post,bool $required): array {
+    $medicines=$post['rx_medicine']??[];
+    $quantities=$post['rx_quantity']??[];
+    if (!is_array($medicines)||!is_array($quantities)||!array_is_list($medicines)||!array_is_list($quantities)||count($medicines)!==count($quantities)||count($medicines)>20) throw new DomainException('بنود الوصفة غير صالحة.');
+    $doses=$post['rx_dose']??array_fill(0,count($medicines),'');
+    if (!is_array($doses)||!array_is_list($doses)||count($doses)!==count($medicines)) throw new DomainException('تعليمات الجرعات غير صالحة.');
+    $result=[];
+    foreach($medicines as $i=>$raw) {
+        if (!is_string($doses[$i])) throw new DomainException('تعليمات الجرعة غير صالحة.');
+        $dose=trim($doses[$i]);
+        if ($raw===''&&$quantities[$i]==='') {
+            if ($dose!=='') throw new DomainException('اختر الدواء والكمية قبل إدخال الجرعة.');
+            continue;
+        }
+        $id=hospital_rx_positive_id($raw);
+        if ($dose===''&&$required) throw new DomainException('حدد الجرعة وتعليمات الاستخدام لكل دواء قبل اعتماد الوصفة.');
+        if ($dose!==''&&!preg_match('/^[^\\p{C}\\r\\n]{1,255}$/uD',$dose)) throw new DomainException('تعليمات الجرعة يجب ألا تتجاوز 255 حرفًا، دون محارف تحكم.');
+        $result[$id]=$dose===''?null:$dose;
+    }
+    return $result;
+}
+
+/** Bounded failed-create form recovery, keeping rows aligned and UTF-8 instructions intact. */
+function hospital_rx_recovery(array $post): ?array {
+    $rx=[];
+    foreach (['rx_medicine','rx_quantity'] as $key) {
+        if (!is_array($post[$key]??null)||!array_is_list($post[$key])) return null;
+        $rx[$key]=array_map(static fn($v)=>is_string($v)?substr($v,0,20):'',array_slice($post[$key],0,20));
+    }
+    if (count($rx['rx_medicine'])!==count($rx['rx_quantity'])) return null;
+    $raw=$post['rx_dose']??[];
+    $rx['rx_dose']=[];
+    for($i=0;$i<count($rx['rx_medicine']);$i++) {
+        $value=is_array($raw)&&array_is_list($raw)&&is_string($raw[$i]??null)?$raw[$i]:'';
+        // The pattern fallback also preserves whole UTF-8 characters on restricted hosts.
+        $rx['rx_dose'][]=function_exists('mb_substr')?mb_substr($value,0,255,'UTF-8'):(preg_match('/^.{0,255}/us',$value,$match)?$match[0]:'');
+    }
+    $rx['rx_action']=($post['rx_action']??null)==='approve'?'approve':'draft';
+    return $rx;
+}
+
 function hospital_rx_actor(PDO $pdo,array $roles): array {
     $id=hospital_rx_positive_id($_SESSION['user_id']??0);
     $s=$pdo->prepare('SELECT id,role FROM users WHERE id=? AND is_active=1 AND archived_at IS NULL');
@@ -63,7 +105,7 @@ function hospital_rx_items(PDO $pdo,int $prescriptionId,bool $lock=false): array
 }
 
 function hospital_rx_labels(): array {
-    return ['draft'=>'مسودة وصفة','approved'=>'معتمدة، بانتظار الصرف','dispensed'=>'تم الصرف','cancelled'=>'ملغاة'];
+    return ['draft'=>'مسودة وصفة','approved'=>'جديد، بانتظار الصرف','in_progress'=>'قيد الصرف','dispensed'=>'تم الصرف','cancelled'=>'ملغي'];
 }
 
 /** Called within the same medical-record transaction after insertion/update. */
@@ -78,6 +120,7 @@ function save_record_prescription(PDO $pdo,int $recordId,array $post): void {
     $action=$post['rx_action']??'draft';
     if (!in_array($action,['draft','approve'],true)) throw new DomainException('إجراء الوصفة غير صالح.');
     $items=hospital_rx_input($post);
+    $doses=hospital_rx_doses($post,$action==='approve');
     if (!$items) {
         if ($action==='approve') throw new DomainException('أضف بند دواء واحدًا على الأقل لاعتماد الوصفة.');
         // A deliberately emptied draft can be discarded, but an approved or dispensed prescription is never deleted.
@@ -104,10 +147,10 @@ function save_record_prescription(PDO $pdo,int $recordId,array $post): void {
         $pdo->prepare('INSERT INTO prescriptions(medical_record_id,patient_id,doctor_id,created_by) VALUES(?,?,?,?)')->execute([$recordId,$record['patient_id'],$record['doctor_id'],$actor['id']]);
         $prescriptionId=(int)$pdo->lastInsertId();
     }
-    $s=$pdo->prepare('INSERT INTO prescription_items(prescription_id,medicine_id,medicine_name,quantity,dispensing_unit) VALUES(?,?,?,?,?)');
+    $s=$pdo->prepare('INSERT INTO prescription_items(prescription_id,medicine_id,medicine_name,quantity,dispensing_unit,dose_instructions) VALUES(?,?,?,?,?,?)');
     foreach ($items as $medicineId=>$quantity) {
         $medicine=$medicineRows[$medicineId];
-        $s->execute([$prescriptionId,$medicineId,$medicine['name'],$quantity,$medicine['dispensing_unit']]);
+        $s->execute([$prescriptionId,$medicineId,$medicine['name'],$quantity,$medicine['dispensing_unit'],$doses[$medicineId]??null]);
     }
     if ($action==='approve') {
         $s=$pdo->prepare("UPDATE prescriptions SET status='approved',approved_by=?,approved_at=NOW() WHERE id=? AND status='draft'");
@@ -123,8 +166,8 @@ function hospital_cancel_prescription(PDO $pdo,int $recordId): void {
         hospital_rx_record($pdo,$recordId,true);
         $actor=hospital_rx_actor($pdo,['admin','doctor']);
         $existing=hospital_rx_get($pdo,$recordId,true);
-        if (!$existing||$existing['status']!=='approved') throw new DomainException('لا يمكن إلغاء وصفة صُرفت أو لم تعتمد بعد.');
-        $s=$pdo->prepare("UPDATE prescriptions SET status='cancelled',cancelled_by=?,cancelled_at=NOW() WHERE id=? AND status='approved'");
+        if (!$existing||!in_array($existing['status'],['approved','in_progress'],true)) throw new DomainException('لا يمكن إلغاء وصفة صُرفت أو لم تعتمد بعد.');
+        $s=$pdo->prepare("UPDATE prescriptions SET status='cancelled',cancelled_by=?,cancelled_at=NOW() WHERE id=? AND status IN ('approved','in_progress')");
         $s->execute([$actor['id'],$existing['id']]);
         if ($s->rowCount()!==1) throw new DomainException('تغيرت حالة الوصفة؛ أعد تحميل الصفحة.');
         audit_event($pdo,'cancel','prescriptions',(int)$existing['id']);
@@ -132,7 +175,28 @@ function hospital_cancel_prescription(PDO $pdo,int $recordId): void {
     } catch(Throwable $e) { if($pdo->inTransaction())$pdo->rollBack(); throw $e; }
 }
 
-/** Dispense the entire approved prescription atomically. No partial or duplicate deduction. */
+/** Mark a durable request in progress without touching inventory. The same lock order as dispensing/cancellation. */
+function hospital_start_dispensing(PDO $pdo,int $id): bool {
+    $actor=hospital_rx_actor($pdo,['admin','pharmacist']);
+    $s=$pdo->prepare('SELECT medical_record_id FROM prescriptions WHERE id=?');$s->execute([$id]);$recordId=$s->fetchColumn();
+    if (!$recordId) throw new DomainException('الوصفة غير موجودة.');
+    $pdo->beginTransaction();
+    try {
+        $s=$pdo->prepare('SELECT m.id FROM medical_records m JOIN patients p ON p.id=m.patient_id AND p.archived_at IS NULL WHERE m.id=? AND m.archived_at IS NULL FOR UPDATE');
+        $s->execute([$recordId]);
+        if (!$s->fetchColumn()) throw new DomainException('السجل الطبي أو ملف المريض لم يعد نشطًا.');
+        $s=$pdo->prepare('SELECT status FROM prescriptions WHERE id=? FOR UPDATE');$s->execute([$id]);$status=$s->fetchColumn();
+        if ($status==='in_progress') {$pdo->commit();return false;}
+        if ($status!=='approved') throw new DomainException('لا يمكن بدء صرف وصفة منتهية أو غير معتمدة.');
+        $s=$pdo->prepare("UPDATE prescriptions SET status='in_progress',started_by=?,started_at=NOW() WHERE id=? AND status='approved'");
+        $s->execute([$actor['id'],$id]);
+        if ($s->rowCount()!==1) throw new DomainException('تغيرت حالة الوصفة؛ أعد تحميل الصفحة.');
+        audit_event($pdo,'start_dispensing','prescriptions',$id);
+        $pdo->commit();return true;
+    } catch(Throwable $e) {if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+}
+
+/** Dispense the entire approved/in-progress prescription atomically. No partial or duplicate deduction. */
 function hospital_dispense_prescription(PDO $pdo,int $id): bool {
     $actor=hospital_rx_actor($pdo,['admin','pharmacist']);
     $s=$pdo->prepare('SELECT medical_record_id FROM prescriptions WHERE id=?');$s->execute([$id]);$recordId=$s->fetchColumn();
@@ -144,7 +208,7 @@ function hospital_dispense_prescription(PDO $pdo,int $id): bool {
         $s->execute([$id]); $rx=$s->fetch();
         if (!$rx) throw new DomainException('الوصفة غير موجودة.');
         if ($rx['status']==='dispensed') { $pdo->commit(); return false; }
-        if ($rx['status']!=='approved') throw new DomainException('لا يمكن صرف وصفة غير معتمدة أو ملغاة.');
+        if (!in_array($rx['status'],['approved','in_progress'],true)) throw new DomainException('لا يمكن صرف وصفة غير معتمدة أو ملغاة.');
         $s=$pdo->prepare('SELECT m.id FROM medical_records m JOIN patients p ON p.id=m.patient_id AND p.archived_at IS NULL WHERE m.id=? AND m.archived_at IS NULL FOR UPDATE');
         $s->execute([$rx['medical_record_id']]);
         if (!$s->fetchColumn()) throw new DomainException('السجل الطبي أو ملف المريض لم يعد نشطًا.');
@@ -174,8 +238,8 @@ function hospital_dispense_prescription(PDO $pdo,int $id): bool {
             $pdo->prepare('INSERT INTO medicine_stock_movements(prescription_item_id,medicine_id,quantity,dispensing_unit,quantity_before,quantity_after,actor_id) VALUES(?,?,?,?,?,?,?)')
                 ->execute([$item['id'],$item['medicine_id'],$quantity,$item['dispensing_unit'],$before,$after,$actor['id']]);
         }
-        $s=$pdo->prepare("UPDATE prescriptions SET status='dispensed',dispensed_by=?,dispensed_at=NOW() WHERE id=? AND status='approved'");
-        $s->execute([$actor['id'],$id]);
+        $s=$pdo->prepare("UPDATE prescriptions SET status='dispensed',dispensed_by=?,dispensed_at=NOW(),started_by=COALESCE(started_by,?),started_at=COALESCE(started_at,NOW()) WHERE id=? AND status IN ('approved','in_progress')");
+        $s->execute([$actor['id'],$actor['id'],$id]);
         if ($s->rowCount()!==1) throw new DomainException('تغيرت حالة الوصفة؛ أعد تحميل الصفحة.');
         audit_event($pdo,'dispense','prescriptions',$id);
         $pdo->commit(); return true;
@@ -184,11 +248,14 @@ function hospital_dispense_prescription(PDO $pdo,int $id): bool {
 
 /** Called by the archive transaction while its parent row lock is held. */
 function hospital_prescription_archive_guard(PDO $pdo,string $table,int $id,bool $restore): void {
-    if ($restore||!in_array($table,['medical_records','medicines'],true)) return;
+    if ($restore||!in_array($table,['medical_records','medicines','patients','doctors'],true)) return;
     if (!$pdo->inTransaction()) throw new LogicException('Prescription archive guard requires a transaction.');
-    $query=$table==='medical_records'
-        ? "SELECT id FROM prescriptions WHERE medical_record_id=? AND status IN ('draft','approved') LIMIT 1 FOR UPDATE"
-        : "SELECT p.id FROM prescriptions p JOIN prescription_items i ON i.prescription_id=p.id WHERE i.medicine_id=? AND p.status IN ('draft','approved') LIMIT 1 FOR UPDATE";
+    $query=match($table) {
+        'medical_records'=>"SELECT id FROM prescriptions WHERE medical_record_id=? AND status IN ('draft','approved','in_progress') LIMIT 1 FOR UPDATE",
+        'patients'=>"SELECT id FROM prescriptions WHERE patient_id=? AND status IN ('draft','approved','in_progress') LIMIT 1 FOR UPDATE",
+        'doctors'=>"SELECT id FROM prescriptions WHERE doctor_id=? AND status IN ('draft','approved','in_progress') LIMIT 1 FOR UPDATE",
+        'medicines'=>"SELECT p.id FROM prescriptions p JOIN prescription_items i ON i.prescription_id=p.id WHERE i.medicine_id=? AND p.status IN ('draft','approved','in_progress') LIMIT 1 FOR UPDATE",
+    };
     $s=$pdo->prepare($query);$s->execute([$id]);
     if ($s->fetchColumn()) throw new DomainException('السجل مرتبط بوصفة نشطة. أنهِ الوصفة أو ألغِها قبل الأرشفة.');
 }
@@ -217,7 +284,7 @@ function hospital_set_medicine_unit(PDO $pdo,int $id,string $unit): void {
 function hospital_rx_render_items(array $items): void {
     if (!$items) { echo '<p class="muted">لا توجد بنود دوائية منظمة.</p>'; return; }
     echo '<ul class="rx-items">';
-    foreach ($items as $item) echo '<li>'.e($item['medicine_name']).' — '.(int)$item['quantity'].' '.e($item['dispensing_unit']).'</li>';
+    foreach ($items as $item) echo '<li>'.e($item['medicine_name']).' — '.(int)$item['quantity'].' '.e($item['dispensing_unit']).'<br><span>الجرعة: '.e(trim((string)($item['dose_instructions']??''))!==''?$item['dose_instructions']:'غير مسجلة').'</span></li>';
     echo '</ul>';
 }
 
@@ -244,10 +311,10 @@ function prescription_fields(PDO $pdo,?int $recordId,?array $post=null): void {
         $selected=[];
         foreach(array_slice($post['rx_medicine'],0,20) as $key=>$id) {
             if (!is_scalar($id)||!is_scalar($post['rx_quantity'][$key]??null)) continue;
-            $selected[]=['medicine_id'=>(string)$id,'quantity'=>(string)$post['rx_quantity'][$key]];
+            $selected[]=['medicine_id'=>(string)$id,'quantity'=>(string)$post['rx_quantity'][$key],'dose_instructions'=>is_string($post['rx_dose'][$key]??null)?$post['rx_dose'][$key]:''];
         }
     }
-    echo '<p class="field-hint">اختر دواءً من القائمة وحدد كمية صرف صحيحة وموجبة. يمكن حفظ مسودة، أو اعتمادها وإرسالها لطابور الصيدلية. لا يُخصم المخزون عند كتابة الوصفة.</p>';
+    echo '<p class="field-hint">اختر دواءً من القائمة وحدد كمية صرف صحيحة وموجبة والجرعة وتعليمات الاستخدام قبل الاعتماد. يمكن حفظ مسودة، أو اعتمادها وإرسالها لطابور الصيدلية. لا يُخصم المخزون عند كتابة الوصفة.</p>';
     if (!$medicines) echo '<p class="alert danger" role="status">لا توجد أدوية صالحة بوحدة صرف محددة. اطلب من الصيدلية استكمال وحدات الأدوية أولًا.</p>';
     echo '<input type="hidden" name="rx_form" value="1">';
     // Avoid losing draft instructions when JavaScript is unavailable. Five initial rows and up to 20 total.
@@ -262,9 +329,61 @@ function prescription_fields(PDO $pdo,?int $recordId,?array $post=null): void {
             echo '<option value="'.(int)$medicine['id'].'"'.($isSelected?' selected':'').'>'.e($medicine['name'].' — '.$medicine['dispensing_unit']).'</option>';
         }
         if($value!==''&&!$found)echo '<option value="'.e($value).'" selected>اختيار غير متاح، اختر دواءً آخر</option>';
-        echo '</select></label><label>كمية الصرف<input type="number" name="rx_quantity[]" min="1" max="2147483647" step="1" value="'.e($selected[$i]['quantity']??'').'"></label></div>';
+        echo '</select></label><label>كمية الصرف<input type="number" name="rx_quantity[]" min="1" max="2147483647" step="1" value="'.e($selected[$i]['quantity']??'').'"></label><label>الجرعة وتعليمات الاستخدام<input type="text" name="rx_dose[]" maxlength="255" value="'.e($selected[$i]['dose_instructions']??'').'" placeholder="كما حددها الطبيب"></label></div>';
     }
     if($visible<20)echo '</details>';
     $approve=($post['rx_action']??'')==='approve';
     echo '<label>إجراء الوصفة<select name="rx_action" data-search="false"><option value="draft">حفظ مسودة</option><option value="approve"'.($approve?' selected':'').'>اعتماد الوصفة وإرسالها للصيدلية</option></select></label></fieldset>';
+}
+
+/** Load complete immutable prescription details for one display page (no per-row SQL or truncation). */
+function hospital_rx_grouped_items(PDO $pdo,array $rows): array {
+    $ids=array_map(fn($row)=>(int)$row['id'],$rows);
+    if (!$ids) return [];
+    $s=$pdo->prepare('SELECT * FROM prescription_items WHERE prescription_id IN ('.implode(',',array_fill(0,count($ids),'?')).') ORDER BY prescription_id,medicine_id');
+    $s->execute($ids); $result=[];
+    foreach($s->fetchAll() as $item) $result[(int)$item['prescription_id']][]=$item;
+    return $result;
+}
+
+function hospital_rx_history_date(mixed $value): string {
+    if ($value===null||$value==='') return '';
+    if (!is_string($value)||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D',$value)) throw new DomainException('تاريخ الفلترة غير صالح.');
+    $date=DateTimeImmutable::createFromFormat('!Y-m-d',$value);
+    if (!$date||$date->format('Y-m-d')!==$value||(int)substr($value,0,4)<1000) throw new DomainException('تاريخ الفلترة غير صالح.');
+    return $value;
+}
+
+/** Terminal requests only; historical rows remain visible after related soft archives. */
+function hospital_dispensing_history(PDO $pdo,array $filters): array {
+    hospital_rx_actor($pdo,['admin','pharmacist']);
+    $patient=$filters['patient']??'';
+    if (!is_string($patient)||!preg_match('/^.{0,150}$/usD',$patient)) throw new DomainException('بحث المريض غير صالح.');
+    $patient=trim($patient);
+    $from=hospital_rx_history_date($filters['from']??null);
+    $to=hospital_rx_history_date($filters['to']??null);
+    if ($from!==''&&$to!==''&&$from>$to) throw new DomainException('تاريخ البداية بعد تاريخ النهاية.');
+    $status=$filters['status']??'';
+    if (!in_array($status,['','dispensed','cancelled'],true)) throw new DomainException('حالة الطلب غير صالحة.');
+    $page=filter_var($filters['page']??1,FILTER_VALIDATE_INT)?:1;
+    $size=25;
+    $conditions=["r.status IN ('dispensed','cancelled')"];
+    $params=[];
+    if ($patient!=='') {
+        $term='%'.str_replace(['!','%','_'],['!!','!%','!_'],$patient).'%';
+        $conditions[]="(p.full_name LIKE ? ESCAPE '!' OR p.patient_number LIKE ? ESCAPE '!')";
+        $params[]=$term;$params[]=$term;
+    }
+    if ($from!=='') {$conditions[]='COALESCE(r.approved_at,r.created_at)>=?';$params[]=$from.' 00:00:00';}
+    if ($to!=='') {$conditions[]='COALESCE(r.approved_at,r.created_at)<=?';$params[]=$to.' 23:59:59';}
+    if ($status!=='') {$conditions[]='r.status=?';$params[]=$status;}
+    $sql=' FROM prescriptions r JOIN patients p ON p.id=r.patient_id JOIN doctors d ON d.id=r.doctor_id LEFT JOIN users u ON u.id=r.dispensed_by LEFT JOIN users cu ON cu.id=r.cancelled_by WHERE '.implode(' AND ',$conditions);
+    $s=$pdo->prepare('SELECT COUNT(*)'.$sql);$s->execute($params);$total=(int)$s->fetchColumn();
+    $pages=max(1,(int)ceil($total/$size));$page=max(1,min($page,$pages));
+    $s=$pdo->prepare('SELECT r.*,COALESCE(r.approved_at,r.created_at) request_at,p.full_name patient,p.patient_number,d.full_name doctor,u.full_name pharmacist,cu.full_name cancelled_actor'.$sql.' ORDER BY COALESCE(r.dispensed_at,r.cancelled_at,r.approved_at,r.created_at) DESC,r.id DESC LIMIT ? OFFSET ?');
+    foreach($params as $i=>$param)$s->bindValue($i+1,$param,PDO::PARAM_STR);
+    $s->bindValue(count($params)+1,$size,PDO::PARAM_INT);
+    $s->bindValue(count($params)+2,($page-1)*$size,PDO::PARAM_INT);
+    $s->execute();$rows=$s->fetchAll();
+    return ['rows'=>$rows,'items'=>hospital_rx_grouped_items($pdo,$rows),'total'=>$total,'page'=>$page,'pages'=>$pages,'patient'=>$patient,'from'=>$from,'to'=>$to,'status'=>$status];
 }
