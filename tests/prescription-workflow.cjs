@@ -115,6 +115,14 @@ echo json_encode(compact('record','second','m1','m2'));
   assert.equal(await pharmacist.getByRole('button',{name:'تأكيد الصرف'}).count(),0,'cancelled historic request is read-only');
   await pharmacist.goto(`${base}/pharmacy/history.php?patient=QARX-${suffix}&from=2000-01-01&to=2000-01-02`);
   assert.equal(await history.locator(`a[href$="/pharmacy/dispense.php?id=${cancelled}"]`).count(),0,'date filter excludes mismatches');
+  // Force a real failed-create round trip (missing patient); recovery must retain complete dosage input.
+  await doctor.goto(`${base}/medical_records/create.php`);
+  const createToken=await doctor.locator('input[name="csrf"]').first().inputValue();
+  const invalid=new URLSearchParams({csrf:createToken,rx_form:'1',rx_action:'approve'});
+  invalid.append('rx_medicine[]',String(fixture.m1));invalid.append('rx_quantity[]','2');invalid.append('rx_dose[]','تعليمات اختبارية محفوظة');
+  const recovered=await doctor.request.post(`${base}/medical_records/create.php`,{data:invalid.toString(),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
+  assert.equal(recovered.status(),200);
+  assert((await recovered.text()).includes('تعليمات اختبارية محفوظة'),'failed create recovery retains dose text');
   console.log('PASS: browser prescription selection/approval, ownership and pharmacy role boundaries, old notes, queue, shortage rollback, dispensing, repeat submission, movement and CSRF.');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

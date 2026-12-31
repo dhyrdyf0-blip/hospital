@@ -50,6 +50,25 @@ function hospital_rx_doses(array $post,bool $required): array {
     return $result;
 }
 
+/** Bounded failed-create form recovery, keeping rows aligned and UTF-8 instructions intact. */
+function hospital_rx_recovery(array $post): ?array {
+    $rx=[];
+    foreach (['rx_medicine','rx_quantity'] as $key) {
+        if (!is_array($post[$key]??null)||!array_is_list($post[$key])) return null;
+        $rx[$key]=array_map(static fn($v)=>is_string($v)?substr($v,0,20):'',array_slice($post[$key],0,20));
+    }
+    if (count($rx['rx_medicine'])!==count($rx['rx_quantity'])) return null;
+    $raw=$post['rx_dose']??[];
+    $rx['rx_dose']=[];
+    for($i=0;$i<count($rx['rx_medicine']);$i++) {
+        $value=is_array($raw)&&array_is_list($raw)&&is_string($raw[$i]??null)?$raw[$i]:'';
+        // The pattern fallback also preserves whole UTF-8 characters on restricted hosts.
+        $rx['rx_dose'][]=function_exists('mb_substr')?mb_substr($value,0,255,'UTF-8'):(preg_match('/^.{0,255}/us',$value,$match)?$match[0]:'');
+    }
+    $rx['rx_action']=($post['rx_action']??null)==='approve'?'approve':'draft';
+    return $rx;
+}
+
 function hospital_rx_actor(PDO $pdo,array $roles): array {
     $id=hospital_rx_positive_id($_SESSION['user_id']??0);
     $s=$pdo->prepare('SELECT id,role FROM users WHERE id=? AND is_active=1 AND archived_at IS NULL');

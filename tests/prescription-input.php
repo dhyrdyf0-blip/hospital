@@ -39,3 +39,9 @@ foreach ([
     catch(DomainException $expected){}
 }
 echo "PASS: dosage instructions, missing/invalid instructions on approval, no fabricated legacy dosage.\n";
+
+$longDose=str_repeat('ع',300);
+$recovery=hospital_rx_recovery(['rx_medicine'=>['2','','1'],'rx_quantity'=>['3','','5'],'rx_dose'=>[$longDose,'','تعليمات أ'],'rx_action'=>'approve']);
+check_rx_input($recovery['rx_dose']===[str_repeat('ع',255),'','تعليمات أ']&&$recovery['rx_action']==='approve');
+check_rx_input(hospital_rx_recovery(['rx_medicine'=>['1'],'rx_quantity'=>[]])===null);
+echo "PASS: bounded aligned UTF-8 dosage form recovery.\n";
