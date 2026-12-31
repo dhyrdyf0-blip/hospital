@@ -1,0 +1,67 @@
+name: Publish approved Nasaq release c06cfd2
+on:
+  push:
+    branches:
+      - 'deploy/nasaq-2026-12-31-c06cfd2'
+permissions: {}
+concurrency:
+  group: infinityfree-shifa-hospital
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/deploy/nasaq-2026-12-31-c06cfd2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Get only the approved main revision
+        shell: bash
+        run: |
+          test "$(git ls-remote https://github.com/dhyrdyf0-blip/hospital.git refs/heads/main | cut -f1)" = "c06cfd29445bdc350f55c299e62e9b393e24eed5"
+          git init -q .
+          git fetch --no-tags --depth=1 https://github.com/dhyrdyf0-blip/hospital.git c06cfd29445bdc350f55c299e62e9b393e24eed5
+          git -c advice.detachedHead=false checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "c06cfd29445bdc350f55c299e62e9b393e24eed5"
+      - name: Validate deployment set
+        run: |
+          python3 .github/scripts/infinityfree_deploy.py --check
+          php tests/portable-audit-unit.php
+      - name: Publish and verify exact application files via FTPS
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, ".github/scripts")
+          import infinityfree_deploy as deploy
+
+          # The new migration dependencies must arrive before the bootstrap
+          # which enables the migration. Use the approved tracked-file allowlist.
+          files = deploy.tracked_publish_files()
+          def order(path):
+              name = path.as_posix()
+              if name in deploy.GUARDS:
+                  return (0, name)
+              if name.startswith("database/migrations/"):
+                  return (1, name)
+              if name == "database/bootstrap.php":
+                  return (2, name)
+              if name.startswith("includes/"):
+                  return (3, name)
+              if name == "index.php":
+                  return (5, name)
+              return (4, name)
+          files.sort(key=order)
+          with deploy.RetryingFTP() as session:
+              uploaded, reused = deploy.upload(session, files)
+              for path in files:
+                  name = path.as_posix()
+                  body = Path(name).read_bytes()
+                  if not session.run("Verify " + name, lambda ftp: deploy.already_on_server(ftp, name, body)):
+                      raise RuntimeError("Read-back verification failed: " + name)
+          print(f"Verified exact approved release: {uploaded} uploaded, {reused} unchanged, {len(files)} matched.")
+          print("No remote files deleted; config/local.php untouched.")
+          PY
