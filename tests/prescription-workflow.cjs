@@ -120,9 +120,12 @@ echo json_encode(compact('record','second','m1','m2'));
   const createToken=await doctor.locator('input[name="csrf"]').first().inputValue();
   const invalid=new URLSearchParams({csrf:createToken,rx_form:'1',rx_action:'approve'});
   invalid.append('rx_medicine[]',String(fixture.m1));invalid.append('rx_quantity[]','2');invalid.append('rx_dose[]','تعليمات اختبارية محفوظة');
-  const recovered=await doctor.request.post(`${base}/medical_records/create.php`,{data:invalid.toString(),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
-  assert.equal(recovered.status(),200);
-  assert((await recovered.text()).includes('تعليمات اختبارية محفوظة'),'failed create recovery retains dose text');
+  // The create view submits to the real index.php POST handler, then redirects back on validation failure.
+  const rejected=await doctor.request.post(`${base}/medical_records/index.php`,{data:invalid.toString(),headers:{'Content-Type':'application/x-www-form-urlencoded'},maxRedirects:0});
+  assert.equal(rejected.status(),302);
+  assert(rejected.headers().location.endsWith('/medical_records/create.php'));
+  await doctor.goto(new URL(rejected.headers().location,base).toString());
+  assert.equal(await doctor.locator('input[name="rx_dose[]"]').first().inputValue(),'تعليمات اختبارية محفوظة','failed create recovery retains dose text');
   console.log('PASS: browser prescription selection/approval, ownership and pharmacy role boundaries, old notes, queue, shortage rollback, dispensing, repeat submission, movement and CSRF.');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -27,7 +27,6 @@ const base=process.env.SHIFA_BASE_URL;
   csrf=await token(`patients/edit.php?id=${id}`);
   const original=await page.locator('form.form-grid').evaluate(f=>Object.fromEntries(new FormData(f)));
   response=await page.request.post(`${base}/patients/edit.php?id=${id}`,{form:{...original,phone:'0592222222'}});assert.equal(response.status(),200);
-  for(const table of ['clinical_staff_assignments','clinical_staff_nursing','clinical_staff_preparations'])assert.deepEqual(query('SELECT * FROM '+table+' ORDER BY id'),snapshot.tables[table],'Clinical staff records survive restore: '+table);
   assert.equal(query('SELECT phone FROM patients WHERE id=?',[id])[0].phone,'0592222222');
   let audit=query("SELECT * FROM audit_events WHERE entity='patients' AND record_id=? ORDER BY id",[id]);
   assert(audit.some(r=>r.action==='create'&&r.actor_id===1));assert(audit.some(r=>r.action==='update'&&r.actor_id===1));assert(!JSON.stringify(audit).includes(patient.full_name));
@@ -84,6 +83,7 @@ const base=process.env.SHIFA_BASE_URL;
   // Restore the real snapshot; the current audit trail stays append-only and sessions expire.
   query('UPDATE patients SET phone=? WHERE id=?',['AFTER-BACKUP',id]);const auditBefore=query('SELECT COUNT(*) AS n FROM audit_events')[0].n;
   response=await page.request.post(`${base}/admin/backups.php`,{form:{...restoreForm,name},maxRedirects:0});assert.equal(response.status(),302);assert(response.headers().location.endsWith('/auth/login.php'));
+  for(const table of ['clinical_staff_assignments','clinical_staff_nursing','clinical_staff_preparations'])assert.deepEqual(query('SELECT * FROM '+table+' ORDER BY id'),snapshot.tables[table],'Clinical staff records survive restore: '+table);
   assert.equal(query('SELECT phone FROM patients WHERE id=?',[id])[0].phone,'0592222222');assert(query('SELECT COUNT(*) AS n FROM audit_events')[0].n>auditBefore);assert.equal(query("SELECT action FROM audit_events ORDER BY id DESC LIMIT 1")[0].action,'restore_database');assert.notEqual(query("SELECT setting_value FROM app_settings WHERE setting_key='security_epoch'")[0].setting_value,epoch);assert(fs.readdirSync(directory).filter(n=>/^backup-.*\.json$/.test(n)).length>=3);
   await secondAdmin.goto(`${base}/patients/index.php`);assert(secondAdmin.url().endsWith('/auth/login.php'),'Restoration revokes even unchanged administrator credentials');
   await member.goto(`${base}/patients/index.php`);assert(member.url().endsWith('/auth/login.php'));await login(page);
